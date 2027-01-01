@@ -16,10 +16,17 @@ public:
     template <class T> static T Cube(T a) { return a * a * a; }
     static int Min(int a, int b) { return a < b ? a : b; }
     static __int64 Min(__int64 a, __int64 b) { return a < b ? a : b; }
+#ifdef LEQ_ANDROID  // the same as minss and maxss, also for NaN; through the SSE names it was 5 instructions in place of 2, in 311 functions
+    static float Min(float a, float b) { return a < b ? a : b; }
+    static float Max(float a, float b) { return a > b ? a : b; }
+#else
     static float Min(float a, float b) { float r; _mm_store_ss(&r, _mm_min_ss(_mm_set_ss(a), _mm_set_ss(b))); return r; }
+#endif
     static int Max(int a, int b) { return a > b ? a : b; }
     static __int64 Max(__int64 a, __int64 b) { return a > b ? a : b; }
+#ifndef LEQ_ANDROID
     static float Max(float a, float b) { float r; _mm_store_ss(&r, _mm_max_ss(_mm_set_ss(a), _mm_set_ss(b))); return r; }
+#endif
     template <class T> static T ShiftR(T a, unsigned __int64 n) { return a >> n; }
     template <class T> static T RotateL(T a, unsigned __int64 n) { const unsigned __int64 bits = sizeof(T) * 8; n &= bits - 1; return (a << n) | ShiftR<T>(a, bits - n); }
     template <class T> static T Min(T a, T b) { return a < b ? a : b; }

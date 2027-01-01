@@ -5,7 +5,7 @@ namespace NRadEngine {
 template <class A, class R> class CCallback {
 public:
     void *self;
-    R (CCallback::*fn)(A) const;
+    TMethod<R (CCallback::*)(A) const> fn;
 
 protected:
     template <R (*F)(A)> R Proxy(A p) const { return F(p); }

@@ -23,5 +23,6 @@ SOFTWARE.
 ---
 
 Scope: this licence covers the build tools, workflows and documents of this
-repository (tools/, .github/, README.md, NOTICE.md). It does not cover src/,
-config/ and patches/; see NOTICE.md.
+repository (tools/, .github/, README.md, NOTICE.md and the scripts and the
+README in port/android/). It does not cover src/, the rest of port/, config/
+and patches/; see NOTICE.md.

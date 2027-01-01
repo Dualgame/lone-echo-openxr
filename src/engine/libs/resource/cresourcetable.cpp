@@ -46,6 +46,9 @@ unsigned int CResourceTable::CreateResource(const CPair<CSymbol64, CSymbol64> &i
 {
     resource->SetName(id.second);
     resource->SetResourceTable(table);
+#ifdef LEQ_ANDROID
+    LEQ_ZONE_FUNCTION(nullptr, MethodAddress(TMethod<int (CResource::*)(SResourceLoadContext &)>(&CResource::Load), resource));
+#endif
     int err = resource->Load(context);
     if (err) {
         do { NWriteLog::WriteLog(NWriteLog::eError, 0, "Failed to serialize resource (type: '%s', name: '%s')", id.first.String(), id.second.String()); } while (0);

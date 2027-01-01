@@ -65,7 +65,7 @@ public:
     unsigned int multires;
     ::NRadEngine::NRadGame::EGfxQualityLevel qualitylevel;
     ::NRadEngine::NRadGame::SR14GfxQualitySettings quality;
-    unsigned int padding;
+    unsigned int renderer;  // +0x64; quest3: 0 Direct3D 11, 1 Vulkan, from the next start. "padding" in the original
     SR14GfxSettings();
     template <class T0> int Inspect(T0 &);
 };
@@ -85,7 +85,7 @@ static_assert(offsetof(::NRadEngine::NRadGame::SR14GfxSettings, sharpening) == 4
 static_assert(offsetof(::NRadEngine::NRadGame::SR14GfxSettings, multires) == 44, "offsetof NRadEngine::NRadGame::SR14GfxSettings::multires");
 static_assert(offsetof(::NRadEngine::NRadGame::SR14GfxSettings, qualitylevel) == 48, "offsetof NRadEngine::NRadGame::SR14GfxSettings::qualitylevel");
 static_assert(offsetof(::NRadEngine::NRadGame::SR14GfxSettings, quality) == 52, "offsetof NRadEngine::NRadGame::SR14GfxSettings::quality");
-static_assert(offsetof(::NRadEngine::NRadGame::SR14GfxSettings, padding) == 100, "offsetof NRadEngine::NRadGame::SR14GfxSettings::padding");
+static_assert(offsetof(::NRadEngine::NRadGame::SR14GfxSettings, renderer) == 100, "offsetof NRadEngine::NRadGame::SR14GfxSettings::renderer");
 
 namespace NRadEngine { class CJson; class CEngineConfig; }
 namespace NRadEngine { namespace NRadGame {
@@ -133,6 +133,7 @@ template <class I> int SR14GfxSettings::Inspect(I &inspector) {
     RAD_INSPECT(multires);
     RAD_INSPECT(qualitylevel);
     RAD_INSPECT(quality);
+    RAD_INSPECT(renderer);
     return 0;
 }
 }}
@@ -140,7 +141,7 @@ template <class I> int SR14GfxSettings::Inspect(I &inspector) {
 namespace NRadEngine { namespace NRadGame {
 inline SR14GfxSettings::SR14GfxSettings()
     : fullscreen(1), display(0), resolutionscale(1.0f), adaptiveresolution(1), adaptiveresminscale(0.7f), adaptiveresmaxscale(1.0f), adaptiverestargetframerate(90),
-      adaptiveresheadroom(0.05f), msaa(eMSAANone), temporalaa(1), sharpening(2.0f), multires(1), qualitylevel(eGfxQualityMed), padding(0) {
+      adaptiveresheadroom(0.05f), msaa(eMSAANone), temporalaa(1), sharpening(2.0f), multires(1), qualitylevel(eGfxQualityMed), renderer(0) {
     GfxQualityTemplate(qualitylevel, quality);
 }
 }}

@@ -206,7 +206,7 @@ public:
     struct SScriptNodeExclusiveUpdate {
     public:
         ::NRadEngine::CComponentScriptNode * node;
-        void (::NRadEngine::CComponentScriptNode::* method)();
+    TMethod<void (::NRadEngine::CComponentScriptNode::*)(), 24> method;
     };
     const ::NRadEngine::CTableXT<::NRadEngine::SScriptCD::SProperties> * datatable;
     ::NRadEngine::CCompactPool<::NRadEngine::SScriptCI,::NRadEngine::SComponentID> components;

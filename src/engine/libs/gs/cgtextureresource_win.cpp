@@ -1,6 +1,19 @@
 #ifndef RAD_ASSERT_LOG
 #define RAD_ASSERT_LOG(cond) do { do { } while (0); } while (0)
 #endif
+#include "gs/leq_backend.h"
+#ifdef LEQ_VK
+#include "../../../../port/vk/leq_vk_objects.h"
+#define LEQ_RELEASE(view) NLeqVk::Release((NLeqVk::SView *)(view))
+#elif defined(LEQ_BOTH)
+namespace NLeqVk {
+struct SView;
+void Release(SView *);  // leq_vk_objects.h, which needs the Vulkan headers
+}
+#define LEQ_RELEASE(view) (LeqVulkan() ? NLeqVk::Release((NLeqVk::SView *)(view)) : (void)(view)->Release())
+#else
+#define LEQ_RELEASE(view) (view)->Release()
+#endif
 #include "essentials/safecast.h"
 #include "essentials/cmemorycontext.h"
 #include "gs/data/cgtextureresourcedata.h"
@@ -12,6 +25,11 @@
 #include "io/cmemstream.h"
 #include "resource/cresource.h"
 #include <d3d11.h>
+#ifdef LEQ_ANDROID
+#include <atomic>
+#include <mutex>
+#include <vector>
+#endif
 
 namespace NRadEngine {
 static void CopyDDSHeader(char *gpuaddr, const DDSSurface &surf, const DDSHeaderDXT10 &hdr10)
@@ -62,7 +80,7 @@ void CGTextureResource::Cleanup(unsigned int cleanupdescriptor)
     }
     if (texture.texture.data) {
         if (texture.texture.data) {
-            texture.texture.data->Release();
+            LEQ_RELEASE(texture.texture.data);
             texture.texture.data = 0;
         }
         memsize = 0;
@@ -165,16 +183,47 @@ void CGTextureResource::CleanupCanceledLoad(SDeviceTextureReplaceDesc *desc)
     if (desc->gpuaddr && desc->mipcount > 8)
         CMemoryContext::Texture().Free(desc->gpuaddr);
     if (desc->native.texture.data) {
-        desc->native.texture.data->Release();
+        LEQ_RELEASE(desc->native.texture.data);
         desc->native.texture.data = 0;
     }
 }
 }
 
+#ifdef LEQ_ANDROID
+// RenderOverlapTask replaces streamed textures while the main thread binds them in SubmitToGPU. Releasing the old view at once
+// leaves the main thread with a dead pointer now and then (crash in vkUpdateDescriptorSets; within ten changes of
+// the texture heap size). The old views live until CEngine::Render has both threads together again.
+namespace NRadEngine {
+static std::mutex replacedlock;
+static std::vector<ID3D11ShaderResourceView *> replacedviews;
+void ReleaseReplacedTextures()
+{
+    std::vector<ID3D11ShaderResourceView *> views;
+    {
+        std::lock_guard<std::mutex> lock(replacedlock);
+        views.swap(replacedviews);
+    }
+    for (ID3D11ShaderResourceView *view : views)
+        LEQ_RELEASE(view);
+}
+}
+#endif
 namespace NRadEngine {
 void CGTextureResource::ReplaceDeviceTexture(const SDeviceTextureReplaceDesc* d)
 {
+#ifdef LEQ_ANDROID
+    if (gpuaddr && gpuaddr != gpuresdata && !data->streamingdisabled) {
+        CMemoryContext::Texture().Free(gpuaddr);
+        gpuaddr = 0;
+    }
+    if (texture.texture.data) {
+        std::lock_guard<std::mutex> lock(replacedlock);
+        replacedviews.push_back(texture.texture.data);
+    }
+    std::atomic_thread_fence(std::memory_order_release);  // the new view is complete before the main thread can see its address
+#else
     Cleanup(0);
+#endif
     gpuaddr = d->gpuaddr;
     name = d->name;
     memsize = uint32_(d->memsize);

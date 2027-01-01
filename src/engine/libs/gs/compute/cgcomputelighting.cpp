@@ -1,3 +1,8 @@
+#ifdef LEQ_ANDROID
+#include <stdlib.h>
+#include "leq_platform.h"
+#include "leq_test.h"
+#endif
 #include "engine/libs/gs/cglightinstance.h"
 #include "engine/libs/gs/compute/cgcomputelighting.h"
 #include "engine/libs/gs/data/sgirradiancevolumedata.h"
@@ -187,7 +192,20 @@ static void SetupClusteredLightData(CGComputeLighting::SGViewportData &vpdata, u
     const C44Matrix &projinvmat = renderer->GetProjInv(vpidx, eRenderViewMono);
     const float nearclip = renderer->GetNearClip(vpidx);
     const float farclip = renderer->GetFarClip(vpidx);
+#ifdef LEQ_ANDROID
+    // quest3: the depth slices of the light grid end after a few metres, not at the far plane (57 km: everything was in slice 0); the shaders follow in dxvk_leq_slices.h
+    static const float slicemetres = [] {
+        const char *e = getenv("LEQ_SLICE");
+        const float v = e ? (float)atof(e) : 16.0f;
+        NLeq::Log("light grid: 16 depth slices up to %.0f m (0: up to the far plane)\n", v);
+        return v;
+    }();
+    const float slicepad = slicemetres > 0.0f ? 0.1f : 0.0f;  // the eyes are not where the mono view is
+    const float invcliprange = 1.0f / (slicemetres > 0.0f ? slicemetres - nearclip : farclip - nearclip);
+#else
+    const float slicepad = 0.0f;
     const float invcliprange = 1.0f / (farclip - nearclip);
+#endif
     C4Vector nearplanecorner(1.0f, -1.0f, 0.0f, 1.0f);
     nearplanecorner *= projinvmat;
     nearplanecorner /= nearplanecorner.w;
@@ -219,11 +237,15 @@ static void SetupClusteredLightData(CGComputeLighting::SGViewportData &vpdata, u
                 zbounds = PointLightZBounds(light, lightmeshscales[ePointLight], viewmat, camradius, intersectscamera);
             else if (type == eSpotLight)
                 zbounds = SpotLightZBounds(light, lightmeshscales[eSpotLight], viewmat, camradius, intersectscamera);
-            zbounds.x = CMath::Saturate((zbounds.x - nearclip) * invcliprange);
-            zbounds.y = CMath::Saturate((zbounds.y - nearclip) * invcliprange);
+            zbounds.x = CMath::Saturate((zbounds.x - slicepad - nearclip) * invcliprange);
+            zbounds.y = CMath::Saturate((zbounds.y + slicepad - nearclip) * invcliprange);
             const unsigned short zmin = CMath::Min((unsigned short)(unsigned int)(zbounds.x * numclustersz), lastclusterz);
             const unsigned short zmax = CMath::Min((unsigned short)(unsigned int)(zbounds.y * numclustersz), lastclusterz);
             bounds.zclusterrange = zmin | (zmax << 16);
+#ifdef LEQ_ANDROID
+            if (NLeq::gAllSlices)
+                bounds.zclusterrange = lastclusterz << 16;
+#endif
             if (intersectscamera)
                 intersectinglights[numintersectinglights++] = (unsigned short)lightidx;
             else

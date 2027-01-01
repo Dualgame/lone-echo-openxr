@@ -6,7 +6,7 @@ namespace NRadEngine {
 class CMutex {
 public:
     struct SLock;
-    volatile long lock;
+    volatile RAD_LONG lock;
     ::NRadEngine::SPad<4> pad0;
     CMutex();
     unsigned int IsLocked() const;

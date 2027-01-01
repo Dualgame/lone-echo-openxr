@@ -34,7 +34,7 @@ public:
     static void GetSystemTimeUtc(SSystemTime &);
     static void GetFileTimeString(__int64, ::NRadEngine::CFixedStringT<64> &);
     static __int64 GetTime();
-    static long GetTime32();
+    static RAD_LONG GetTime32();
     static __int64 GetTime64();
     static __int64 GetFileTime();
     static unsigned __int64 GetTick();

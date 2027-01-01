@@ -20,7 +20,7 @@ public:
     template <class D, class K> friend class CSimpleKey;
     void *self;
     unsigned __int64 context;
-    unsigned __int64 (CAudioInputCallback::*fn)(void *, unsigned __int64) const;
+    TMethod<unsigned __int64 (CAudioInputCallback::*)(void *, unsigned __int64) const> fn;
 protected:
     CAudioInputCallback();
     template <class T, unsigned __int64 (T::*F)(void *, unsigned __int64, unsigned __int64)> unsigned __int64 Proxy(void *, unsigned __int64) const;

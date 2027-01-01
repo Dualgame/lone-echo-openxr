@@ -4,7 +4,7 @@ namespace NRadEngine { class CSymbol64; }
 namespace NRadEngine { namespace NRadGame {
 struct SR14AcknowledgementFlags {
 public:
-    static const ::NRadEngine::CSymbol64 kAcknowledgementFlagList[0];
+    static const ::NRadEngine::CSymbol64 kAcknowledgementFlagList[5];
     static unsigned int GetFlagBitFromFlagName(::NRadEngine::CSymbol64);
 };
 }}

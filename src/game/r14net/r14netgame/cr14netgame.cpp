@@ -5164,7 +5164,9 @@ void CR14NetGame::UnpausedNotification() {
 
 namespace NRadEngine {
 namespace NRadGame {
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 unsigned int CR14NetGame::ProfileIsCaptain() const { return nsuser->Boolean("options|multiplayer|is_captain", 0); }
+#endif
 }
 }
 

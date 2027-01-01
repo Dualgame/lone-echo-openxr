@@ -1,4 +1,7 @@
 #pragma once
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "engine/libs/numerics/srbftypes.h"
 #ifndef RAD_ASSERT
 #define RAD_ASSERT(cond) do { } while (0)
@@ -31,6 +34,9 @@
 #include "engine/libs/threading/cmutex.h"
 #include "engine/libs/threading/cspinlockptr.h"
 #include <stddef.h>
+#ifdef LEQ_ANDROID
+namespace NLeq { void ZeroPages(void *memory, size_t size); }
+#endif
 namespace NRadEngine { class CPhParticle; }
 namespace NRadEngine { class CPhParticleQ; }
 namespace NRadEngine { class C3Vector; }
@@ -203,11 +209,11 @@ public:
     ::NRadEngine::CTable<::NRadEngine::CPhParticleX> pclextras;
     ::NRadEngine::CTable<::NRadEngine::C3Vector> offsets;
     ::NRadEngine::CTable<::NRadEngine::CPhTriangleX> trixt;
-    ::NRadEngine::CTable<long> trilocks;
+    ::NRadEngine::CTable<RAD_LONG> trilocks;
     ::NRadEngine::CTable<::NRadEngine::SPhTriTaggedDOP> ttridops;
     ::NRadEngine::CTable<::NRadEngine::SPhFeaTaggedDOP> tpardops;
     ::NRadEngine::CTable<::NRadEngine::SPhFeaTaggedDOP> tedgdops;
-    ::NRadEngine::CTable<long> ttridoplocks;
+    ::NRadEngine::CTable<RAD_LONG> ttridoplocks;
     ::NRadEngine::CTable<::NRadEngine::CPhParticle> skinparts;
     ::NRadEngine::CTable<::NRadEngine::SPhSkinAttr> skinattrs;
     float goalelapseds;
@@ -1942,9 +1948,15 @@ inline void CPhBody::WipeGrids() {
 }
 inline void CPhBody::ClearAllFeatureDOPs() {
     stag_ = 0;
+#ifdef LEQ_ANDROID
+    if (ttridops.Used()) ::NLeq::ZeroPages(ttridops.GetEntry(0), ttridops.Used() * sizeof(SPhTriTaggedDOP));  // see PrepareFixedTables
+    if (tpardops.Used()) ::NLeq::ZeroPages(tpardops.GetEntry(0), tpardops.Used() * sizeof(SPhFeaTaggedDOP));
+    if (tedgdops.Used()) ::NLeq::ZeroPages(tedgdops.GetEntry(0), tedgdops.Used() * sizeof(SPhFeaTaggedDOP));
+#else
     ttridops.ZeroAllUsed();
     tpardops.ZeroAllUsed();
     tedgdops.ZeroAllUsed();
+#endif
 }
 inline unsigned __int64 CPhBody::TrianglesPerGrid() const {
     const unsigned __int64 grids = fgrids.Used();
@@ -1997,7 +2009,12 @@ inline float CPhBody::InverseMass() const { return data.imass; }
 inline void CPhBody::Accumulate(const C3Vector &offset, unsigned __int64 i) {
     PH_VALIDATE(offset);
     CPhParticleX &px = pclextras[i];
+#ifdef LEQ_ANDROID
+    for (unsigned int tries = 0; !px.mutex.Lock();)
+        ::NLeq::WaitABit(tries);
+#else
     while (!px.mutex.Lock()) {}
+#endif
     px.pan += 1.0f;
     px.pa += offset;
     px.mutex.Unlock();
@@ -2007,7 +2024,12 @@ inline void CPhBody::Accumulate(const C3Vector &offset, unsigned __int64 i) {
 namespace NRadEngine {
 inline void CPhBody::Accumulate(const C3Vector &offset, unsigned __int64 i, float k) {
     CPhParticleX &px = pclextras[i];
+#ifdef LEQ_ANDROID
+    for (unsigned int tries = 0; !px.mutex.Lock();)
+        ::NLeq::WaitABit(tries);
+#else
     while (!px.mutex.Lock()) {}
+#endif
     PH_VALIDATE(offset);
     px.pan += k;
     px.pa += k * offset;
@@ -2015,7 +2037,12 @@ inline void CPhBody::Accumulate(const C3Vector &offset, unsigned __int64 i, floa
 }
 inline void CPhBody::AccumulateWithSkin(const C3Vector &offset, const C3Vector &skin, unsigned __int64 i, float k) {
     CPhParticleX &px = pclextras[i];
+#ifdef LEQ_ANDROID
+    for (unsigned int tries = 0; !px.mutex.Lock();)
+        ::NLeq::WaitABit(tries);
+#else
     while (!px.mutex.Lock()) {}
+#endif
     PH_VALIDATE(offset);
     px.pan += k;
     px.pa += k * offset;
@@ -2362,7 +2389,11 @@ inline unsigned int CPhBody::BodiesDoContactDamping(CPhBody &a, CPhBody &b) {
     return 0;
 }
 inline void CPhBody::ValidateAccessToGrids(unsigned int fulldop) {
+#ifdef LEQ_ANDROID
+    for (unsigned int tries = 0; !gridslock->AttemptLock(); ::NLeq::WaitABit(tries)) {
+#else
     while (!gridslock->AttemptLock()) {
+#endif
         if (gridsgroup_.value != 0) {
             CThreadData<CTaskKernel, 0> kernel;
             kernel->ExecuteTask(&gridsgroup_);

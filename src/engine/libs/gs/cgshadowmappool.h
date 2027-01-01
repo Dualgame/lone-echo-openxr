@@ -52,8 +52,8 @@ public:
     ::NRadEngine::CFixedTable<::NRadEngine::CGLightInstance *,16> shadowlights;
     ::NRadEngine::CFixedTable<::NRadEngine::CGLightInstance *,16> cachedshadowlights;
     ::NRadEngine::CFixedTable<::NRadEngine::CGLightInstance *,16> cascadelights;
-    long totalnumshadowlights;
-    long totalnumcascadelights;
+    RAD_LONG totalnumshadowlights;
+    RAD_LONG totalnumcascadelights;
     unsigned __int64 warningframecounter;
     ::NRadEngine::CGLightInstance * tempshadowlights[16];
     ::NRadEngine::CGLightInstance * tempcascadelights[16];

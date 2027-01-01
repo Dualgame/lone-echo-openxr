@@ -241,6 +241,9 @@ inline void CPhId::Invalidate() { id = 0xffffffff; }
 
 #include "multicore/ctaskscheduler.h"
 #include "threading/cthreaddata.h"
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 namespace NRadEngine {
 template <class T>
 void PhRunTask(const T &task, TTaskGroup *group, const char *name, ETaskPriority priority) {
@@ -256,10 +259,18 @@ void PhRunTask(const T &task, TTaskGroup *group, const char *name, ETaskPriority
 template <class T>
 void PhMap(T &task, unsigned __int64 count, unsigned __int64 batch, const char *name) {
     CTaskScheduler *sched = CGlobal<CTaskScheduler>::Instance();
+#ifdef LEQ_ANDROID
+    // To hand up to 4 tiny pieces to other threads and to wait for them costs more than the pieces: in the station 100 times a frame, 80 to 99 % of the pieces below 3 us
+    if (batch == 1 && count <= ::NLeq::gSmallMap && ::NLeq::TinyTask(name)) {
+        for (unsigned int i = 0; i < (unsigned int)count; ++i)
+            task.Main(i);
+        return;
+    }
+#endif
     sched->Map(task, (unsigned int)count, (unsigned int)batch, name, 0x8000ffff);
 }
 template <class T>
-void PhMapAsync(T &task, TTaskGroup *group, volatile long *index, unsigned __int64 count, unsigned __int64 batch, const char *name) {
+void PhMapAsync(T &task, TTaskGroup *group, volatile RAD_LONG *index, unsigned __int64 count, unsigned __int64 batch, const char *name) {
     CTaskScheduler *sched = CGlobal<CTaskScheduler>::Instance();
     sched->MapAsync(task, group, index, (unsigned int)count, (unsigned int)batch, name, 0x8000ffff);
 }

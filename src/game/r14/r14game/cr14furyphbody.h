@@ -277,8 +277,8 @@ public:
     ::NRadEngine::CTable<::NRadEngine::SPhTriTaggedDOP> ttridops;
     ::NRadEngine::CTable<::NRadEngine::SPhFeaTaggedDOP> tpardops;
     ::NRadEngine::CTable<::NRadEngine::SPhFeaTaggedDOP> tedgdops;
-    ::NRadEngine::CTable<long> trilocks;
-    ::NRadEngine::CTable<long> ttridoplocks;
+    ::NRadEngine::CTable<RAD_LONG> trilocks;
+    ::NRadEngine::CTable<RAD_LONG> ttridoplocks;
     ::NRadEngine::C3Vector comq;
     ::NRadEngine::C3Vector comp;
     ::NRadEngine::CKDop<3> dop;

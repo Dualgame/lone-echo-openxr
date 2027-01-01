@@ -31,7 +31,7 @@ struct SResourceLoadContext;
 class CResource : public CPresence {
 public:
     CFlagsT<unsigned int, 1> flags;
-    long refcount;
+    RAD_LONG refcount;
     CSymbol64 name;
     CArchive *archive;
     CResourceTable *resourcetable;

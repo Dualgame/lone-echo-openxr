@@ -16,6 +16,9 @@
 #include "engine/libs/numerics/c44matrix.h"
 #include "engine/libs/gs/cgrenderconfig.h"
 #include "engine/libs/numerics/cmath.h"
+#if defined(LEQ_ANDROID) || defined(LEQ_BOTH)
+#include "leq_test.h"
+#endif
 
 namespace NRadEngine {
 void CCameraNode::ComputeViewProj(C44Matrix &view, C44Matrix &proj, unsigned __int64 vpidx) {
@@ -58,6 +61,13 @@ namespace NRadEngine {
 CTransfQ CCameraNode::FullLocalTransform() const {
     CTransfQ localtransf(C3Vector(0.0f), CQuaternion(), 1.0f);
     if (properties.flags.True(2)) {
+#if defined(LEQ_ANDROID) || defined(LEQ_BOTH)
+        if (::NLeq::gCamera.on) {  // test command "camera": the left eye is at that place
+            const float *p = ::NLeq::gCamera.p, *q = ::NLeq::gCamera.q;
+            const CQuaternion r(q[3], q[0], q[1], q[2]);
+            return CTransfQ(C3Vector(p[0], p[1], p[2]) - CVR::EyeOffset(eLeftEye) * r, r, 1.0f);
+        }
+#endif
         localtransf.SetT(CVR::Position());
         localtransf.SetR(CVR::Orientation());
     }

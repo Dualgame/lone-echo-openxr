@@ -1,5 +1,8 @@
 #include "engine/libs/components/cactordataresource.h"
 #include "engine/libs/components/ccomponentspaceresource.h"
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "engine/libs/properties/cpropertylist.h"
 #include "io/cmemblockstream.h"
 #include "engine/libs/game/cncagamespace.h"
@@ -82,6 +85,9 @@
 namespace NRadEngine {
 static void UpdateComponentSystem(CTaskKernel &kernel, const STask &task) {
     CncaGameSpace::SComponentSystemUpdate &update = *static_cast<CncaGameSpace::SComponentSystemUpdate *>(task.mem);
+#ifdef LEQ_ANDROID
+    LEQ_ZONE_FUNCTION(nullptr, MethodAddress(update.method, update.compsys));
+#endif
     CGameSpaceSelect as_(update.compsys->GameSpaceMT());
     update.compsys->BeginUpdate(update.taskgroup, update.compsysaccess, update.isglobal);
     (update.compsys->*update.method)();
@@ -605,6 +611,9 @@ void CncaGameSpace::LinkToParent(CncaGameSpace *parent_) {
 
 namespace NRadEngine {
 int CncaGameSpace::LoadLevel(CSymbol64 name, CLevelLoadOptions &options) {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("CncaGameSpace::LoadLevel");
+#endif
     RAD_CHECK_RETURN(UnloadLevel());
     flags.Set(0x101);
     flags.Clear(0x23c);
@@ -612,6 +621,9 @@ int CncaGameSpace::LoadLevel(CSymbol64 name, CLevelLoadOptions &options) {
     CProfileTimer timer;
     timer.Save();
     levelname = name;
+#ifdef LEQ_ANDROID
+    struct SLoads { SLoads() { ++::NLeq::gLevelsLoading; } ~SLoads() { --::NLeq::gLevelsLoading; } } loads;
+#endif
     if (kOutputLevelLoadsToConsole) {
         do {
             NWriteLog::WriteLog(NWriteLog::eInfo, 0, "[LEVELLOAD] Loading level '%s'", levelname.String());
@@ -802,6 +814,9 @@ int CncaGameSpace::RemoveLevelReferences() {
 
 namespace NRadEngine {
 int CncaGameSpace::UnloadLevel() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("CncaGameSpace::UnloadLevel");
+#endif
     CAllocatorSelect allocsel_(allocator);
     flags.Clear(1);
     if (level)
@@ -896,6 +911,9 @@ void CncaGameSpace::AbortInitialization() { flags.SetTo(2, 1); }
 
 namespace NRadEngine {
 int CncaGameSpace::Enable() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("CncaGameSpace::Enable");
+#endif
     RAD_ASSERT(level != 0);
     if (flags.False(0x100))
         return 0;
@@ -1161,6 +1179,9 @@ float CncaGameSpace::CalculateShapeVolume(const CSet<CSymbol64, CTable> &shapes)
 namespace NRadEngine {
 int CncaGameSpace::CreateComponentSystems(const SComponentSpaceData &data)
 {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("create component systems");
+#endif
     actordatainstances.Setup(CMemParmsT<unsigned __int64>(1, 0, allocator));
     componentinstances.Setup(CMemParmsT<unsigned __int64>(data.componentsetrefs.Used(), 0, allocator));
 
@@ -1314,6 +1335,9 @@ int CncaGameSpace::InstallComponentSystem(CComponentSystem *&system, CSymbol64 s
 
 namespace NRadEngine {
 int CncaGameSpace::InitializeComponentSystems() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("initialize component systems");
+#endif
     const unsigned int numinitmethods = uint32_(initmethods.Used());
     if (numinitmethods > 0) {
         CMemParmsT<unsigned __int64> tempmp(numinitmethods, 0, CThreadData<CStackAllocator, 0>::Instance());
@@ -1331,6 +1355,9 @@ int CncaGameSpace::InitializeComponentSystems() {
         CFiber::Suspend(0);
         for (unsigned int i = 0; i < numinitmethods; ++i) {
             SComponentSystemInitMethod &initmethod = initmethods[sortedindices[i]];
+#ifdef LEQ_ANDROID
+            LEQ_ZONE_FUNCTION(nullptr, MethodAddress(initmethod.method, initmethod.compsys));
+#endif
             RAD_RETURN_ON_ERROR((initmethod.compsys->*initmethod.method)());
             CFiber::Suspend(0);
         }
@@ -1682,7 +1709,14 @@ void CncaGameSpace::ExclusiveUpdate(EExclusiveUpdatePriority priority) {
     CLockFreeQueue<SComponentSystemExclusiveUpdate> &queue = exclusiveupdatequeues[priority];
     SComponentSystemExclusiveUpdate update;
     while (queue.Dequeue(update))
+#ifdef LEQ_ANDROID
+    {
+        LEQ_ZONE_FUNCTION(nullptr, MethodAddress(update.method, update.compsys));
         (update.compsys->*update.method)();
+    }
+#else
+        (update.compsys->*update.method)();
+#endif
     if (nextactivecheckpoint != kEmptySymbol) {
         activecheckpoint = CSymbol64(nextactivecheckpoint);
         nextactivecheckpoint = kEmptySymbol;

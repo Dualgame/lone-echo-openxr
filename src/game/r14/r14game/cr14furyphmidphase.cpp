@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "engine/libs/containers/cbitmap.h"
 #include "engine/libs/containers/csimpletable.h"
 #include "engine/libs/containers/ctable.h"
@@ -140,15 +143,26 @@ unsigned int CR14FuryPhMidPhase::TestTriangleParticipation(const CR14FuryPhInter
                                                            CSimpleTable<unsigned short> *tris)
 {
     SPhTriTaggedDOP &tridop = body.ttridops[idx];
-    volatile long &lock = body.ttridoplocks[idx];
+    volatile RAD_LONG &lock = body.ttridoplocks[idx];
     if (!body.HasTriDOP(idx, broad->ftag)) {
+#ifdef LEQ_ANDROID
+        for (unsigned int tries = 0; !CSysThread::AtomicUpdateVariable32(&lock, 0, 1);)
+            ::NLeq::WaitABit(tries);  // the thread that holds it may have lost its core
+#else
         while (!CSysThread::AtomicUpdateVariable32(&lock, 0, 1)) {
         }
+#endif
         body.ComputeTriDOP(idx, broad->ftag);
         lock = 0;
     } else {
+#ifdef LEQ_ANDROID
+        __atomic_thread_fence(__ATOMIC_ACQUIRE);  // the tag was read first: without this an arm64 core may use an older value of the lock
+        for (unsigned int tries = 0; lock;)
+            ::NLeq::WaitABit(tries);
+#else
         while (lock) {
         }
+#endif
     }
     if (tridop.dop.Intersects(pair.idop)) {
         tris->Grow(static_cast<unsigned short>(idx));

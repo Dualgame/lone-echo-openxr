@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "engine/libs/essentials/csymbol64.h"
 
 #include "physics/cphpairs.h"
@@ -37,7 +40,11 @@ CPhPairs::CPhPairs()
     : dead(0xffff), deadc(0),
       records(CMemParmsT<unsigned __int64>(0, 0x200)),
       htable(CMemParmsT<unsigned __int64>(0, 0x20)),
-      mutex() {}
+      mutex() {
+#ifdef LEQ_ANDROID
+    PairReaders(*this) = 0;
+#endif
+}
 }
 
 namespace NRadEngine {
@@ -66,8 +73,16 @@ void CPhPairs::AddPair(const CPhTarget &a, const CPhTarget &b, unsigned short ss
         AddPair(b, a, ssb, dist);
         return;
     }
+#ifdef LEQ_ANDROID
+    for (unsigned int tries = 0; !mutex.Lock();)
+        ::NLeq::WaitABit(tries);
+#else
     while (!mutex.Lock()) {
     }
+#endif
+#ifdef LEQ_ANDROID
+    WaitForPairReaders(*this);
+#endif
     const unsigned short hash = Hash(a, b, ssb);
     unsigned short r = FindRecord(a, b, ssb);
     if (r == 0xffff) {
@@ -101,8 +116,16 @@ void CPhPairs::RemovePair(const CPhTarget &a, const CPhTarget &b, unsigned short
         RemovePair(b, a, ssb);
         return;
     }
+#ifdef LEQ_ANDROID
+    for (unsigned int tries = 0; !mutex.Lock();)
+        ::NLeq::WaitABit(tries);
+#else
     while (!mutex.Lock()) {
     }
+#endif
+#ifdef LEQ_ANDROID
+    WaitForPairReaders(*this);
+#endif
     unsigned int bid = b.Id();
     unsigned short h = (unsigned short)(ssb << 5);
     h ^= (unsigned short)bid;

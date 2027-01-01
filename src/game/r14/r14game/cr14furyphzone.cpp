@@ -83,7 +83,7 @@ NRadGame::CR14FuryPhBody &NRadGame::CR14FuryPhZone::SetupFuryPhBody(CPhId id)
     body.ttridoplocks.Setup(CMemParmsT<unsigned __int64>(ntris, 0));
     body.trilocks.Setup(CMemParmsT<unsigned __int64>(ntris, 0));
     body.ttridops.GrowAll();
-    const long deflock = 0;
+    const RAD_LONG deflock = 0;
     body.ttridoplocks.Grow(&deflock, body.ttridoplocks.Allocated());
     body.trilocks.Grow(&deflock, body.ttridoplocks.Allocated());
     return body;

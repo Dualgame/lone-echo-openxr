@@ -1543,7 +1543,7 @@ void CR14HandController::AddObjectToHandTransform(SR14GrabOffset &offset)
             return;
         }
         if (offset.id == 0xffffffff)
-            offset.id = CSysThread::AtomicIncrementVariable32(reinterpret_cast<volatile long *>(&idcounter));
+            offset.id = CSysThread::AtomicIncrementVariable32(reinterpret_cast<volatile RAD_LONG *>(&idcounter));
         offsetmap[arm].InsertSorted(offset.id, offset);
     }
     else
@@ -1583,7 +1583,7 @@ void CR14HandController::RemoveAllObjectToHandTransforms(EArm arm)
     baseoffset.priority = SR14GrabOffset::eBase;
     baseoffset.transform = CTransfQ::identity;
     baseoffset.arm = arm;
-    baseoffset.id = CSysThread::AtomicIncrementVariable32(reinterpret_cast<volatile long *>(&idcounter));
+    baseoffset.id = CSysThread::AtomicIncrementVariable32(reinterpret_cast<volatile RAD_LONG *>(&idcounter));
     offsetmap[arm].InsertSorted(baseoffset.id, baseoffset);
 }
 }}

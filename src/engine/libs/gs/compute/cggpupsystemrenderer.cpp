@@ -3155,6 +3155,9 @@ void CGGPUPSystemRenderer::EndRender(SGThreadContext &context)
 }
 
 namespace NRadEngine {
+#ifdef LEQ_ANDROID
+unsigned int CGGPUPSystemRenderer::DrawsLowRes() const { return numloresbsprites || numloresribbons || ptypes[CGGPUPSystem::ePointSprites].enabled; }
+#endif
 void CGGPUPSystemRenderer::RenderPointSprites(SGThreadContext &context, C2Vector invviewportdims, unsigned __int64 vpidx)
 {
     if (IsRenderDisabled() || !ptypes[CGGPUPSystem::ePointSprites].enabled)

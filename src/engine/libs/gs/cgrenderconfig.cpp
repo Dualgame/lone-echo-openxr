@@ -15,6 +15,9 @@
 #include "engine/libs/gs/gstypes.h"
 #include "engine/libs/error/errormacros.h"
 #include "engine/libs/vr/cvr.h"
+#ifdef LEQ_ANDROID
+#include "leq_test.h"
+#endif
 #include "engine/libs/gs/cgs.h"
 
 namespace NRadEngine {
@@ -558,6 +561,14 @@ C2iVector CGRenderConfig::ViewportSize(unsigned __int64 vpidx, C2iVector display
     C2iVector size = vpsize;
     size.x = (int)CMath::Round((float)vpsize.x * finalscale);
     size.y = (int)CMath::Round((float)vpsize.y * finalscale);
+#ifdef LEQ_ANDROID
+    if (::NLeq::gAlignEyes && initialconfig.enablevr && vpidx == 0) {
+        // Each eye needs integral texels even on the smallest active post target.
+        const int step = EnableBloom() ? 8 : 2;
+        size.x = CMath::Max(2 * step, ((size.x + step) / (2 * step)) * (2 * step));
+        size.y = CMath::Max(step, ((size.y + step / 2) / step) * step);
+    }
+#endif
     size = C2iVector(align<2>(size.x), align<2>(size.y));
     size.x = CMath::Clamp<int>(size.x, 1, vpsize.x);
     size.y = CMath::Clamp<int>(size.y, 1, vpsize.y);

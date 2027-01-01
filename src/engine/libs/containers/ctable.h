@@ -491,6 +491,10 @@ template <class T, int A> int CTableA<T, A>::ReadFromStream(CStream &stream) {
 namespace NRadEngine {
 inline void SwapBytes_(unsigned int &x) { BFlip_XU(x); }
 inline void SwapBytes_(char &) {}
+template <class T, int A> int SerializeToStream(const CTableA<T, A> &table, CStream &stream, unsigned int flags);  // clang binds at the definition
+template <class T> int SerializeToStream(const CTable<T> &table, CStream &stream, unsigned int flags);
+template <class T, int A> int SerializeFromStream(CTableA<T, A> &table, CStream &stream, unsigned int flags);
+template <class T> int SerializeFromStream(CTable<T> &table, CStream &stream, unsigned int flags);
 template <class T> int SerializeToStream(const T &t, CStream &stream, unsigned int flags)
 {
     if (flags) {
@@ -502,7 +506,7 @@ template <class T> int SerializeToStream(const T &t, CStream &stream, unsigned i
     }
     return 0;
 }
-template <class T, unsigned __int64 A> int SerializeToStream(const CTableA<T, A> &table, CStream &stream, unsigned int flags)
+template <class T, int A> int SerializeToStream(const CTableA<T, A> &table, CStream &stream, unsigned int flags)
 {
     RAD_RETURN_ON_ERROR(SerializeToStream((unsigned int)table.Used(), stream, flags));
     const unsigned __int64 padding = DeterminePadding<A>(sizeof(unsigned int));
@@ -528,7 +532,7 @@ template <class T> int SerializeFromStream(T &t, CStream &stream, unsigned int f
         BFlip_XU(t);
     return 0;
 }
-template <class T, unsigned __int64 A> int SerializeFromStream(CTableA<T, A> &table, CStream &stream, unsigned int flags)
+template <class T, int A> int SerializeFromStream(CTableA<T, A> &table, CStream &stream, unsigned int flags)
 {
     unsigned int tused;
     RAD_CHECK(SerializeFromStream(tused, stream, flags));

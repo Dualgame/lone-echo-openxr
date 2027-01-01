@@ -72,7 +72,11 @@ public:
 };
 
 template <class T> void FindCompSystemAndPoolHandle(T *&compsys, SCompactPoolHandle &comp, CncaGameSpace::MT *gamespace, SActor actor, CSymbol64 name) {
+#ifdef _MSC_VER
     const CTable<typename T::MT *> *compsystemsoftype = gamespace->template FindComponentSystemsOfTypeMT<T>();
+#else  // clang finds the constructor of that name with typename
+    const CTable<struct T::MT *> *compsystemsoftype = gamespace->template FindComponentSystemsOfTypeMT<T>();
+#endif
     if (compsystemsoftype) {
         const CTable<typename T::MT *> &compsystems = *compsystemsoftype;
         for (unsigned __int64 i = 0; i < compsystems.Used(); ++i) {

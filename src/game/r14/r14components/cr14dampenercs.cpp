@@ -273,9 +273,9 @@ void CR14DampenerCS::Update()
 namespace NRadEngine { namespace NRadGame {
 void CR14DampenerCS::SetLinearDecel(SCompactPoolHandle hpool, float val) const {
     SR14DampenerCI &ci = components.Get(hpool);
-    const long oldval = bitcast_<long>(ci.defaultlineardecel);
-    const long newval = bitcast_<long>(val);
-    volatile long *target = (volatile long *)&ci.defaultlineardecel;
+    const RAD_LONG oldval = bitcast_<RAD_LONG>(ci.defaultlineardecel);
+    const RAD_LONG newval = bitcast_<RAD_LONG>(val);
+    volatile RAD_LONG *target = (volatile RAD_LONG *)&ci.defaultlineardecel;
     CSysThread::AtomicUpdateVariable32(target, oldval, newval);
 }
 }}
@@ -283,9 +283,9 @@ void CR14DampenerCS::SetLinearDecel(SCompactPoolHandle hpool, float val) const {
 namespace NRadEngine { namespace NRadGame {
 void CR14DampenerCS::SetAngularDecel(SCompactPoolHandle hpool, float val) const {
     SR14DampenerCI &ci = components.Get(hpool);
-    const long oldval = bitcast_<long>(ci.defaultangulardecel);
-    const long newval = bitcast_<long>(val);
-    volatile long *target = (volatile long *)&ci.defaultangulardecel;
+    const RAD_LONG oldval = bitcast_<RAD_LONG>(ci.defaultangulardecel);
+    const RAD_LONG newval = bitcast_<RAD_LONG>(val);
+    volatile RAD_LONG *target = (volatile RAD_LONG *)&ci.defaultangulardecel;
     CSysThread::AtomicUpdateVariable32(target, oldval, newval);
 }
 }}

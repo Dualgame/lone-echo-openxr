@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build loneecho.exe from source and compare its SHA-256 with the shipped one.
+"""Build the PC program of the port, build/bin/win7/lone_echo_openxr.exe.
 
-    python tools/build.py            everything: check, fetch, compile, link, verify
+    python tools/build.py            everything: check, fetch, compile, link
     python tools/build.py check      are compiler, SDKs and libraries there?
     python tools/build.py fetch      download and patch the open-source dependencies
     python tools/build.py compile    compile what changed
-    python tools/build.py link       link, fill in the name hashes, stamp, compare
+    python tools/build.py link       link, fill in the name hashes
 
 Runs on 64-bit Windows with Python 3.10 or later, standard library only. Where the compiler and the
 SDKs are expected: README.md. Output goes to build/.
@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
-import csv
 import hashlib
 import json
 import os
@@ -26,7 +25,6 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import coff  # noqa: E402
 import finish  # noqa: E402
 import implib  # noqa: E402
 import tables  # noqa: E402
@@ -34,7 +32,6 @@ import third_party  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / 'build'
-LOAD_CONFIG = ('member', 'LIBCMT~loadcfg.obj')       # link.exe asks for this object itself, after all others
 
 
 # ---------------------------------------------------------------- what the builder supplies
@@ -81,6 +78,9 @@ def response(path: Path, lines) -> str:
     return '@' + str(path)
 
 
+TEST_SOCKET = False                                      # --test-socket
+
+
 def jobs_of(where: dict) -> list:
     """One job per object file: dict(source, object, flags, env, first, pch)"""
     spec, out = json.loads((ROOT / 'config/compile.json').read_text()), []
@@ -98,7 +98,7 @@ def jobs_of(where: dict) -> list:
         if source not in replaced:
             stem = Path(source).with_suffix('')
             out.append(dict(source=source, object=BUILD / 'obj' / stem.parent / (stem.name + '.obj'), env=env,
-                            flags=[*(expand(f, source) for f in spec['flag_sets'][number])]))
+                            flags=[*(expand(f, source) for f in spec['flag_sets'][number]), *(['/DLEQ_TEST_SOCKET'] if TEST_SOCKET and source == 'port/src/leq_test.cpp' else [])]))
     for lib in spec['libraries']:
         env2 = environment(where[lib['compiler']], [where[lib['compiler']] / 'include', *old])
         folder = BUILD / 'lib' / lib['library']
@@ -179,119 +179,45 @@ def compile_all(where: dict, workers: int) -> None:
 
 # ---------------------------------------------------------------- link
 
-def rows(name: str) -> list:
-    with open(ROOT / 'config/link' / name, newline='') as f:
-        return list(csv.DictReader(f, delimiter='\t'))
-
-
 def link(where: dict) -> Path:
-    """Microsoft's link.exe with the order lists of config/link/ (README.md, "How the link works")."""
-    order, t0 = json.loads((ROOT / 'config/link/order.json').read_text()), time.time()
-    out = BUILD / 'link'
+    """An ordinary link: all objects, then the libraries. What nobody uses is left out by link.exe."""
+    t0, spec, config = time.time(), json.loads((ROOT / 'config/compile.json').read_text()), json.loads((ROOT / 'config/link.json').read_text())
+    out, exe = BUILD / 'link', BUILD / 'link/lone_echo.exe'
     shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True, exist_ok=True)
-    folds, moves, sums = {}, {}, {}
-    for r in rows('folds.tsv'):
-        folds.setdefault((r['kind'], r['object'].lower()), {})[int(r['section'])] = int(r['checksum'], 16)
-    for r in rows('sections.tsv'):
-        moves.setdefault(r['object'], {})[int(r['section'])] = (int(r['place']), r['name'], int(r['size']))
-        if r['checksum']:
-            sums.setdefault(r['object'], {})[int(r['section'])] = int(r['checksum'], 16)
-    vtables = {r['folded']: r['kept'] for r in rows('vtables.tsv')}
+    out.mkdir(parents=True)
+    env = environment(where['msvc'], lib=[where['lib'], where['wwise'] / 'lib', where['msvc'] / 'lib/amd64', *(where['winsdk'] / 'Lib' / d / 'x64' for d in ('ucrt', 'um')), ROOT / 'third_party/openxr/x64', out])
+    env.update(TMP=str(out), TEMP=str(out))
+    tool = str(where['msvc'] / 'bin/amd64/link.exe')
 
-    def own(tu: str) -> bytes:
-        b = (BUILD / 'obj' / Path(tu).with_suffix('.obj')).read_bytes()
-        try:
-            move = moves.pop(tu, None)
-            if tu in sums:
-                move = coff.by_checksum(b, move, sums[tu])
-            b = coff.put_first(b, folds.pop(('own', tu.lower()), {}))
-            return coff.put_order(b, move) if move else b
-        except ValueError as e:
-            raise SystemExit(f'{tu}: {e}. The object is not the one the order lists were made for.')
+    def run(name: str, lines: list, *first: str) -> None:
+        r = subprocess.run([tool, *first, response(out / (name + '.rsp'), lines)], cwd=out, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        log = r.stdout.decode('mbcs', 'replace')
+        (out / (name + '.log')).write_text(log, encoding='utf-8')
+        if r.returncode:
+            errors = [x for x in log.splitlines() if re.search(r'error [A-Z]+\d', x)]
+            raise SystemExit(f'link.exe ended with {r.returncode}\n' + '\n'.join(errors[:40] or [log[-1500:]]))
 
-    folders = [where['lib'], where['wwise'] / 'lib', where['msvc'] / 'lib/amd64', *(where['winsdk'] / 'Lib' / d / 'x64' for d in ('ucrt', 'um'))]
-
-    def find(name: str) -> Path:
-        p = next((p for p in (d / name for d in folders) if p.exists()), None)
-        if p is None:
-            raise SystemExit(f'library not found: {name}')
-        return p
-    packs = {}
-    for lib in json.loads((ROOT / 'config/compile.json').read_text())['libraries']:
-        packs[lib['library'].lower()] = {name.lower(): [(BUILD / 'lib' / lib['library'] / name).read_bytes()] for _, name in reversed(lib['files']) if not lib.get('replaces_units')}
-
-    def member(x: str) -> bytes:
-        lib, name = x.split('~')
-        if lib.lower() not in packs:
-            packs[lib.lower()] = coff.members(find(lib + '.lib').read_bytes())
-        got = packs[lib.lower()].get(name.lower(), [])
-        if len(got) != 1:
-            raise SystemExit(f'{lib}.lib has {len(got)} members called {name}')
-        try:
-            return coff.put_tables(coff.put_first(got[0], folds.pop(('member', x.lower()), {})), vtables)
-        except ValueError as e:
-            raise SystemExit(f'{x}: {e}. This is not the library the order lists were made for.')
-
-    # The objects ask for each other by made-up names, load$LIBRARY$NUMBER, so link.exe takes them in the order of the list.
-    asks, files = {tuple(x): names for x, names in order['asks']}, {}
-    for number, inside in order['segments'].items():
-        parts = []
-        for i, x in enumerate(map(tuple, inside)):
-            b = own(x[1]) if x[0] == 'own' else member(x[1])
-            name = '_load_config_used' if x == LOAD_CONFIG else f'load${number}${i}'
-            b = coff.add_names(b, asks[x]) if x in asks else b
-            parts.append((x[1] if x[0] == 'member' else Path(x[1]).stem + '.obj', b if x == LOAD_CONFIG else coff.add_mark(b, name), [name]))
-        if inside[0][0] == 'member':
-            rank = {n: i for i, n in enumerate(packs[inside[0][1].split('~')[0].lower()])}
-            parts.sort(key=lambda p: rank[p[0].split('~')[1].lower()])
-        files['segment', int(number)] = out / f'segment{number}.lib'
-        files['segment', int(number)].write_bytes(coff.library(parts))
-    made = json.loads((ROOT / 'config/link/implibs.json').read_text())
-    for number, (lib, names, first) in order['blocks'].items():
-        b, left = coff.import_block(implib.make(made[lib]) if lib in made else find(lib).read_bytes(), [n[6:] for n in names], first)
-        if left:
-            raise SystemExit(f'{lib} lacks {left}')
-        files['block', int(number)] = out / f'block{number}.lib'
-        files['block', int(number)].write_bytes(b)
-    inputs = []
-    for kind, x in order['line']:
-        if kind == 'own':                                    # the one object on the command line: it asks for all others
-            files[kind, x] = out / (Path(x).stem + '.obj')
-            files[kind, x].write_bytes(coff.add_names(own(x), order['first_object_asks']))
-        inputs.append(str(files[kind, x]))
-    if folds or moves:
-        raise SystemExit(f'not in this link: {[*folds, *moves][:5]}')
-
-    env = environment(where['msvc'], lib=folders)
-    flags = [*order['flags'], '/OUT:' + order['output'], '/MAP:own.map', '/PDB:own.pdb', *inputs]
-    r = subprocess.run([str(where['msvc'] / 'bin/amd64/link.exe'), response(out / 'link.rsp', flags)], cwd=out, env=dict(env, TMP=str(out), TEMP=str(out)),
-                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    log = r.stdout.decode('mbcs', 'replace')
-    (out / 'link.log').write_text(log)
-    if r.returncode or not (out / order['output']).exists():
-        raise SystemExit(f'link.exe ended with {r.returncode}\n' + '\n'.join([x for x in log.splitlines() if re.search(r'error [A-Z]+\d', x)][:15] or [log[-1500:]]))
-    print(f'link: done in {time.time() - t0:.0f} s')
-    return out / order['output']
-
-
-def verify(linked: Path) -> bool:
-    target = json.loads((ROOT / 'config/target.json').read_text())
-    image, slots = finish.fill_hashes(linked.read_bytes())
-    plain = hashlib.sha256(image).hexdigest()
-    (BUILD / 'loneecho_unstamped.exe').write_bytes(image)
-    image, count = finish.stamp(image, target)
-    path, digest = BUILD / target['file'], hashlib.sha256(image).hexdigest()
+    for name, dll in config['import_libraries'].items():
+        (out / name).write_bytes(implib.make(dict(dll, stamp=0)))
+    objects = [job['object'] for job in jobs_of(where)]
+    libraries = []
+    for lib in spec['libraries']:
+        if not lib.get('replaces_units'):
+            libraries.append(f"built_{lib['library']}.lib")
+            run(libraries[-1][:-4], ['/nologo', '/MACHINE:X64', '/OUT:' + libraries[-1], *(str(BUILD / 'lib' / lib['library'] / name) for _, name in lib['files'])], '/LIB')
+    mine = [o for o in objects if BUILD / 'lib' not in o.parents]
+    run('link', [*config['flags'], '/OUT:' + str(exe), '/MAP:lone_echo.map', '/PDB:lone_echo.pdb', *map(str, mine), *libraries, *config['import_libraries'], *config['libraries'],
+                 *(f'/ALTERNATENAME:{name}=LeqNoSource' for name in config['no_source'])])
+    # link.exe drops code that nobody uses. If LeqNoSource is still there, living code calls a function without source.
+    if re.search(r'(?m)^ \S+ +LeqNoSource ', (out / 'lone_echo.map').read_text(errors='replace')):
+        raise SystemExit('a function without source is in use: see LeqNoSource in build/link/lone_echo.map')
+    image, slots = finish.fill_hashes(exe.read_bytes())
+    path = BUILD / 'bin/win7/lone_echo_openxr.exe'
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(image)
-    same = digest == target['sha256'] and len(image) == target['size']
-    print(f'name hashes filled in: {slots}')
-    print(f'SHA-256 before the stamps  {plain}')
-    print(f'stamped: {count} bytes (link times and identity of the PDB, from config/target.json)')
-    print(f'SHA-256 of our exe         {digest}')
-    print(f'SHA-256 of the shipped exe {target["sha256"]}')
-    print('MATCH: byte for byte the shipped loneecho.exe' if same else 'NO MATCH')
-    (BUILD / 'result.json').write_text(json.dumps(dict(match=same, sha256=digest, expected=target['sha256'], size=len(image), sha256_before_stamps=plain, stamped_bytes=count), indent=1) + '\n')
-    return same
+    shutil.copyfile(ROOT / 'third_party/openxr/x64/openxr_loader.dll', path.with_name('openxr_loader.dll'))
+    print(f'link: {len(mine)} objects, {len(image):,} bytes, {slots} name hashes filled in, {time.time() - t0:.0f} s')
+    return path
 
 
 def main() -> int:
@@ -299,7 +225,10 @@ def main() -> int:
     p.add_argument('step', nargs='?', default='all', choices=['all', 'check', 'fetch', 'compile', 'link'])
     p.add_argument('--sdk', type=Path, default=Path(os.environ.get('LE_SDK') or ROOT / 'sdk'), help='folder with compiler, SDKs and libraries (default: sdk/, or the variable LE_SDK)')
     p.add_argument('--jobs', type=int, default=os.cpu_count(), help='compiler processes at a time')
+    p.add_argument('--test-socket', action='store_true', help='for tests: the game takes commands on 127.0.0.1:9740')
     a = p.parse_args()
+    global TEST_SOCKET
+    TEST_SOCKET = a.test_socket
     where, every = places(a.sdk.resolve()), a.step == 'all'
     if every or a.step == 'check':
         check(a.sdk)
@@ -309,7 +238,7 @@ def main() -> int:
     if every or a.step == 'compile':
         compile_all(where, a.jobs)
     if every or a.step == 'link':
-        return 0 if verify(link(where)) else 1
+        print(link(where))
     return 0
 
 

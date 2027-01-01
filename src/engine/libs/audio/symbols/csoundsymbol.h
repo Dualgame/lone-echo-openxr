@@ -35,7 +35,11 @@ namespace NRadEngine {
 inline const unsigned int *CSoundSymbol::GetSymbolAddress(const char *s) { return (const unsigned int *)(((unsigned __int64)s + 7) & ~7ull); }
 inline unsigned int CSoundSymbol::GetSymbolValue(const char *s) { return *GetSymbolAddress(s); }
 }
+#ifdef LEQ_ANDROID
+#define RAD_SOUND_SYM(s) ::NRadEngine::CSoundSymbol(LEQ_SOUND_SYM32(s))
+#else
 #define RAD_SOUND_SYM(s) ::NRadEngine::CSoundSymbol(::NRadEngine::CSoundSymbol::GetSymbolValue("\0\0\0\0" "NdSyMbLpReFx" s))
+#endif
 
 inline NRadEngine::CSoundSymbol::operator unsigned int() const { return value; }
 

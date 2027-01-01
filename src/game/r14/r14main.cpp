@@ -21,7 +21,11 @@ __int64 Main_(const char *argv)
 {
     CMainArgs args(argv);
     const char *title = "Lone Echo/Echo Arena";
+#ifdef LEQ_ANDROID
+    const unsigned int extensions = eSSE4_1 | eSSE4_2;
+#else
     const unsigned int extensions = eSSE4_1 | eSSE4_2 | eAVX;
+#endif
     if ((QueryCPUExtensions() & extensions) != extensions) {
         CSysWindow::ShowMessageBox(nullptr, "CPU doesn't meet the minimum spec. The game needs the SSE4.1/SSE4.2/AVX instruction sets to run. You'll need to upgrade your CPU to Oculus' minimum spec to play.", title);
         CRT0::Exit(-40);
@@ -46,7 +50,9 @@ __int64 Main_(const char *argv)
 
 #include "engine/libs/debug/logging/cdebugcrashreport.h"
 #include "engine/libs/os/csysos.h"
+#ifndef LEQ_ANDROID
 #include <windows.h>
+#endif
 namespace NRadEngine {
 __int64 Main(const char *argv) {
     __int64 retval = 0;

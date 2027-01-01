@@ -22,7 +22,7 @@
 #include <DbgHelp.h>
 namespace NRadEngine {
 
-unsigned long gWinMainThread;
+unsigned RAD_LONG gWinMainThread;
 static CFixedStringT<512> tempdir;
 
 static unsigned int ExecuteEx(const char *file, const char *cmdline, STARTUPINFOA &startupinfo,
@@ -328,12 +328,12 @@ void CSysOS::GetOSErrorMessage(CFixedStringT<128> &buffer, int winerrcode) {
 namespace NRadEngine {
 
 void CSysOS::GetLastOSErrorMessage(CFixedStringT<128> &buffer) {
-    const unsigned long err = GetLastError();
+    const unsigned RAD_LONG err = GetLastError();
     GetOSErrorMessage(buffer, err);
 }
 
 int CSysOS::GetLastOSError() {
-    const unsigned long err = GetLastError();
+    const unsigned RAD_LONG err = GetLastError();
     CFixedStringT<128> buffer;
     GetOSErrorMessage(buffer, err);
     return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/os/csysos_win_xb1.cpp", 554, RAD_SYM("OS: Win32 Error"), "(%d): '%s'", err, buffer.Ascii());

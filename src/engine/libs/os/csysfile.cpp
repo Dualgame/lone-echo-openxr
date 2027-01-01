@@ -139,6 +139,7 @@ unsigned int CSysFile::StripExtension(CFixedStringT<512> &path, const char *expe
     return 1;
 }
 
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 int CSysFile::DeleteTree(const CFixedStringT<512> &dirname) {
     CTable<CFixedStringT<512> > files((CMemParmsT<unsigned __int64>()));
     CTable<CFixedStringT<512> > dirs((CMemParmsT<unsigned __int64>()));
@@ -153,5 +154,6 @@ int CSysFile::DeleteTree(const CFixedStringT<512> &dirname) {
     }
     return 0;
 }
+#endif
 
 }

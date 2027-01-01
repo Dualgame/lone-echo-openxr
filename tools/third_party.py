@@ -13,7 +13,8 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-SYSTEM = Path(os.environ.get('SYSTEMROOT', r'C:\Windows'), 'System32')      # curl and tar of Windows
+SYSTEM = Path(os.environ.get('SYSTEMROOT', r'C:\Windows'), 'System32')
+CURL, TAR = (str(SYSTEM / 'curl'), str(SYSTEM / 'tar')) if os.name == 'nt' else ('curl', 'bsdtar')      # one archive is .rar, which GNU tar cannot read
 
 
 def lf(data: bytes) -> bytes:
@@ -32,7 +33,7 @@ def download(url: str, cache: Path) -> Path:
         cache.mkdir(parents=True, exist_ok=True)
         part = path.with_name(path.name + '.part')
         # curl comes with Windows and uses its certificates; Python finds none of them on a new installation
-        subprocess.run([str(SYSTEM / 'curl'), '-fsSL', '--retry', '3', '-A', 'Mozilla/5.0', '-o', str(part), url], check=True)
+        subprocess.run([CURL, '-fsSL', '--retry', '3', '-A', 'Mozilla/5.0', '-o', str(part), url], check=True)
         part.replace(path)
     return path
 
@@ -61,7 +62,9 @@ def fetch(root: Path, cache: Path) -> None:
         source = spec['sources'][f['source']]
         if f['source'] not in readers:
             readers[f['source']] = reader(download(source['url'], cache), source['folder'])
-        data = lf(readers[f['source']](f['member']))
+        data = readers[f['source']](f['member'])
+        if not f.get('binary'):
+            data = lf(data)
         if 'patch' in f:
             data = patched(data, (root / f['patch']).read_bytes())
         if hashlib.sha256(data).hexdigest() != f['sha256']:
@@ -78,7 +81,7 @@ def table_inputs(root: Path, cache: Path) -> tuple[Path, Path]:
     stars, sky = download(sources['hyg']['url'], cache), cache / 'poly_coeffs.h'
     if not sky.exists():
         archive = download(sources['habel']['url'], cache)
-        names = subprocess.run([str(SYSTEM / 'tar'), '-tf', archive.name], cwd=cache, capture_output=True, text=True, check=True).stdout.splitlines()
+        names = subprocess.run([TAR, '-tf', archive.name], cwd=cache, capture_output=True, text=True, check=True).stdout.splitlines()
         member = next(n for n in names if n.replace('\\', '/').endswith('poly_coeffs.h'))
-        sky.write_bytes(subprocess.run([str(SYSTEM / 'tar'), '-xOf', archive.name, member], cwd=cache, capture_output=True, check=True).stdout)
+        sky.write_bytes(subprocess.run([TAR, '-xOf', archive.name, member], cwd=cache, capture_output=True, check=True).stdout)
     return stars, sky

@@ -51,7 +51,7 @@ static AKRESULT OpenFile(const wchar_t *filename, AkOpenMode openmode, unsigned 
         flags |= FILE_FLAG_OVERLAPPED;
     filehandle = ::CreateFileW(filename, access, sharemode, 0, disposition, flags, 0);
     if (filehandle == INVALID_HANDLE_VALUE) {
-        unsigned long err = ::GetLastError();
+        unsigned RAD_LONG err = ::GetLastError();
         if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND)
             return AK_FileNotFound;
         return AK_Fail;
@@ -60,7 +60,7 @@ static AKRESULT OpenFile(const wchar_t *filename, AkOpenMode openmode, unsigned 
 }
 }
 namespace NRadEngine {
-AKRESULT CWwiseLowLevelIO::GetFullFilePath(unsigned long fileid, wchar_t *fullfilepath) {
+AKRESULT CWwiseLowLevelIO::GetFullFilePath(unsigned RAD_LONG fileid, wchar_t *fullfilepath) {
     CSymbol64 name((unsigned __int64)fileid);
     CSymbol64 type = CWWiseSoundBankResource::kStreamedFileResource;
     CFixedStringT<512> filepath;
@@ -80,7 +80,7 @@ AKRESULT CWwiseLowLevelIO::GetFullFilePath(unsigned long fileid, wchar_t *fullfi
 namespace NRadEngine {
 ::AKRESULT CWwiseLowLevelIO::Open(const wchar_t *, ::AkOpenMode, ::AkFileSystemFlags *, bool &, ::AkFileDesc &) { return (::AKRESULT)2; }
 
-AKRESULT CWwiseLowLevelIO::Open(unsigned long fileid, AkOpenMode openmode, AkFileSystemFlags *flags, bool &syncopen, AkFileDesc &outfiledesc) {
+AKRESULT CWwiseLowLevelIO::Open(unsigned RAD_LONG fileid, AkOpenMode openmode, AkFileSystemFlags *flags, bool &syncopen, AkFileDesc &outfiledesc) {
     if (syncopen || !asyncopen) {
         syncopen = true;
         wchar_t fullfilepath[260];
@@ -137,12 +137,12 @@ namespace NRadEngine {
 }
 
 namespace NRadEngine {
-unsigned long CWwiseLowLevelIO::GetBlockSize(::AkFileDesc &) { return 1; }
+unsigned RAD_LONG CWwiseLowLevelIO::GetBlockSize(::AkFileDesc &) { return 1; }
 }
 namespace NRadEngine {
 void CWwiseLowLevelIO::GetDeviceDesc(::AkDeviceDesc &) {}
 }
 
 namespace NRadEngine {
-unsigned long CWwiseLowLevelIO::GetDeviceData() { return asyncopen ? 1 : 0; }
+unsigned RAD_LONG CWwiseLowLevelIO::GetDeviceData() { return asyncopen ? 1 : 0; }
 }

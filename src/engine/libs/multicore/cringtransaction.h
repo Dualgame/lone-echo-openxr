@@ -7,7 +7,7 @@ namespace NRadEngine {
 template <class T> class CRingItem {
 public:
     T data;
-    volatile long *barrier;
+    volatile RAD_LONG *barrier;
     T &Data() { return data; }
     const T &Data() const { return data; }
     void Release() { CSysThread::AtomicDecrementVariable32(barrier); }
@@ -15,7 +15,7 @@ public:
 
 template <class T> class CRingTransaction {
 public:
-    volatile long *barrier;
+    volatile RAD_LONG *barrier;
     CRingItem<T> *item;
     const T *data;
     unsigned int canceled;

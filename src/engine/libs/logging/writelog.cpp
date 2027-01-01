@@ -6,7 +6,7 @@
 #include "engine/libs/environment/cenvironment.h"
 #include "engine/libs/environment/cenvdata.h"
 namespace NRadEngine { namespace NWriteLog {
-void WriteLogV(ELogLevel level, unsigned __int64 category, const char *format, char *args) {
+void WriteLogV(ELogLevel level, unsigned __int64 category, const char *format, va_list args) {
     const char *message = 0;
     CFixedStringT<2048> buffer;
     if (!CSysString::Compare(format, "%s", 1, (unsigned __int64)-1))

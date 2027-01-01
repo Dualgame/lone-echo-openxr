@@ -49,10 +49,10 @@ public:
     static unsigned __int64 LastIndexOf(const char *, char);
     static unsigned __int64 SNPrintF(char *, unsigned __int64, const char *, ...);
     static unsigned __int64 SCPrintF(const char *, ...);
-    static unsigned __int64 VSNPrintF(char *, unsigned __int64, const char *, char *);
-    static unsigned __int64 VSCPrintF(const char *, char *);
+    static unsigned __int64 VSNPrintF(char *, unsigned __int64, const char *, va_list);
+    static unsigned __int64 VSCPrintF(const char *, va_list);
     static unsigned __int64 SScanF(const char *, const char *, ...);
-    static unsigned __int64 VSScanF(const char *, const char *, char *);
+    static unsigned __int64 VSScanF(const char *, const char *, va_list);
     static char *Copy(char *, const char *, unsigned __int64);
     static wchar_t *WideCopy(wchar_t *, const wchar_t *, unsigned __int64);
     static char *Append(char *, const char *, unsigned __int64);

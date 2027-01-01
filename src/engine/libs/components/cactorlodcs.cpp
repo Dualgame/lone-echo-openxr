@@ -9,6 +9,9 @@
 
 #include "components/cactorlodcs.h"
 #include "components/ccomponentsystem.h"
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 
 namespace NRadEngine {
 int CActorLODCS::InitActorLODCI(SActorLODCI &ci, const SActorLODCD::SProperties &cd, SComponentID compid, SCompactPoolHandle comphandle, unsigned __int64 dataidx, void *context)
@@ -40,6 +43,13 @@ int CActorLODCS::Initialize() {
     RAD_RETURN_ON_ERROR(CComponentSystem::Initialize());
     RAD_RETURN_ON_ERROR(InitializeComponentsFromData(datatable, components, &CActorLODCS::InitActorLODCI, 0));
     UpdateMT(0, components.numenabled);
+#ifdef LEQ_ANDROID
+    unsigned int extra = 0, on = 0;  // things that only the "high performance mode" of the PC shows (test command "set props 1")
+    for (unsigned int i = 0; i < components.numenabled; ++i)
+        if ((*datatable)[components.entries[i].dataidx].flags.True(2)) ++extra, on += components.entries[i].enabledbylod;
+    if (components.numenabled)
+        ::NLeq::Log("level: %u things with a level of detail of their own, %u only with extra props, %u of them on", components.numenabled, extra, on);
+#endif
     return 0;
 }
 }

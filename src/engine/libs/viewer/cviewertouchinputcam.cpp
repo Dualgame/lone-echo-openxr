@@ -1,3 +1,5 @@
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
+
 #include "engine/libs/gs/cgresourcetracker.h"
 #include "engine/libs/properties/cpropertylist.h"
 #include "engine/libs/numerics/srbftypes.h"
@@ -61,3 +63,4 @@ void CViewerTouchInputCam::Update(unsigned int active) {
     CViewerTrackballCam::Update(active);
 }
 }
+#endif

@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_lod.h"
+#endif
 #include "engine/libs/gs/cgresourcetracker.h"
 #include "engine/libs/gs/compute/cgcomputelighting.h"
 #include "engine/libs/gs/cgshadowmappool.h"
@@ -10,6 +13,9 @@
 #include <stddef.h>
 #include "numerics/cbox.h"
 #include "gs/cgdyninstancemanager.h"
+#ifdef LEQ_ANDROID
+#include "leq_simplify.h"
+#endif
 #include "essentials/csymbol64.h"
 #include "gs/cglevelcache.h"
 #include "numerics/cmath.h"
@@ -354,6 +360,12 @@ void CGDynInstanceManager::CullInstances(SGThreadContext &context, unsigned int 
             const SGDynamicInstanceLODData &loddata = instdata.lods[lod];
             C4Vector lodrange(loddata.nearfadestart, loddata.nearfadeend, loddata.farfadestart, loddata.farfadeend);
             lodrange *= CGRenderConfig::GlobalLODDistanceScale();
+#ifdef LEQ_ANDROID
+            if (lod + 1 == numlods) {  // the coarsest mesh disappears where it did before
+                lodrange.z /= NLeq::LodNear();
+                lodrange.w /= NLeq::LodNear();
+            }
+#endif
             typedata.lodrange = lodrange;
             typedata.bsphereradius = instslot.meshbsphere.r;
             typedata.startthreadidx = totalthreads;
@@ -832,10 +844,60 @@ void CGDynInstanceManager::UpdateInstanceBuffer() {
 }
 
 namespace NRadEngine {
+#ifdef LEQ_ANDROID
+// The coarsest index list that nobody can tell from the full one at the nearest instance of the type; same order as in PrepareRenderData.
+void CGDynInstanceManager::ChooseLevels() {
+    const CGlobal<CGRenderer> render(0);
+    const C3Vector camera = render->GetViewInv(0, eRenderViewMono).Row3AsVec3();
+    unsigned __int64 call = 0;
+    unsigned int lookup = 0;
+    const unsigned int numvisbuffers = GetNumInstanceVisBuffers();
+    bool changed = false;
+    for (unsigned __int64 slotidx = 0; slotidx < instances.Used(); ++slotidx) {
+        const SInstSlot &slot = *instances.GetValue(slotidx);
+        const unsigned __int64 count = slot.usedindices.Used();
+        if (slot.firstrendererslot == 0xffffffff || !count)
+            continue;
+        const CGDynamicInstanceResource &resource = *slot.resource.Resource();
+        const SGDynamicInstancesData &data = resource.InstancesData();
+        const ::NLeq::SLevelSet *levels = ::NLeq::LevelsOf(&resource);
+        float nearest = FLT_MAX, scale = 0;
+        bool mirrored = false;
+        for (unsigned __int64 i = 0; i < count && levels; ++i) {
+            const CSphere &sphere = bspherescpu[slot.instoffset + i];
+            nearest = CMath::Min(nearest, (sphere.c - camera).Mag() - sphere.r);
+            const C3Vector s = slot.instdata[slot.usedindices[i]].transform.S();
+            scale = CMath::Max(scale, CMath::Max(s.x, CMath::Max(s.y, s.z)));
+            mirrored |= s.x * s.y * s.z < 0;
+        }
+        for (unsigned __int64 lod = 0; lod < data.lods.Used(); ++lod, lookup += numvisbuffers)
+            for (unsigned short m = 0; m < data.lods[lod].nummeshes; ++m) {
+                const unsigned __int64 mesh = data.lods[lod].meshindex + m;
+                SGMeshRuntimeData meshdata;
+                resource.GetMeshRuntimeData(mesh, meshdata);
+                for (unsigned __int64 draw = 0; draw < meshdata.meshdata->numrenderparams; ++draw, ++call) {
+                    if (call >= drawcalldatacpu.Used() || drawcalldatacpu[call].lookupidx != lookup)
+                        return;                  // the table ran out of space and the order is another one
+                    unsigned int start = meshdata.renderparams[draw].idxstart, num = meshdata.renderparams[draw].idxcount;
+                    if (scale > 0)
+                        ::NLeq::LevelsChoose(levels, mesh, draw, slot.meshes[mesh], nearest, scale, mirrored, start, num);
+                    SDrawCallData &out = drawcalldatacpu[call];
+                    changed |= out.startindex != start || out.numindices != num;
+                    out.startindex = start, out.numindices = num;
+                }
+            }
+    }
+    if (changed)
+        drawcalldatabuff.MapAndSetData(drawcalldatacpu.Get(), drawcalldatacpu.Used() * sizeof(SDrawCallData));
+}
+#endif
 void CGDynInstanceManager::ComputeInstanceVisibility(SGThreadContext &context, unsigned int numvisslots, const unsigned int *const visindices,
                                                      const C44Matrix *const viewproj) {
     if (drawcalldatacpu.Used() == 0)
         return;
+#ifdef LEQ_ANDROID
+    ChooseLevels();
+#endif
     {
         SGBufferOutput buffers[] = {visidxbuff.BufferOutput(), instcountbuff.BufferOutput(), tempdepthbuff[0].BufferOutput(), gibuff.BufferOutput()};
         CGComputeBarrierT<SGThreadContext> barrier(context, buffers, 4);

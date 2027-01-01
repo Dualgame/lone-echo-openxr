@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_draws.h"
+#endif
 #include "engine/libs/gs/cgdrawdata.h"
 #include "gs/cgdrawdata.h"
 #include "numerics/cmath.h"
@@ -588,6 +591,9 @@ void CGPixelState::Shutdown() { CGDrawState::Shutdown(); }
 
 int CGDrawData::Shutdown(CAllocator &allocator)
 {
+#ifdef LEQ_ANDROID
+    ::NLeq::DrawForget(this);
+#endif
     ShutdownPS(allocator);
     RAD_CHECK_RETURN(CGDrawDataBase::Shutdown());
     matpropbuffer.Shutdown();

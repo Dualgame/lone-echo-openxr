@@ -19,7 +19,7 @@ public:
     ::NRadEngine::CTable<::NRadEngine::CPresenceReg::SPresenceEntry> reg;
     unsigned int deadt;
     unsigned int livec;
-    long btags;
+    RAD_LONG btags;
     ::NRadEngine::SPad<4> _pad;
     ::NRadEngine::CSpinLockPtr lock;
     static ::NRadEngine::CSymbol64 ID();

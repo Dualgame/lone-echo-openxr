@@ -1,3 +1,9 @@
+#ifdef LEQ_ANDROID
+#include "leq_warp.h"
+#include "leq_simplify.h"
+#include "leq_prof.h"
+#include "leq_test.h"
+#endif
 #include "engine/libs/gs/cgresourcetracker.h"
 #include "engine/libs/gs/compute/cgcomputelighting.h"
 #include "engine/libs/gs/cgshadowmappool.h"
@@ -274,14 +280,36 @@ extern float gAutoResScale;
 void CGRenderer::UpdateAutoResolution(float frametime)
 {
     float targetframetime = 1.0f / (float)CGRenderConfig::AutoResolutionFrameRate();
+#ifdef LEQ_ANDROID
+    ::NLeq::WarpGpu(frametime * 1000.0f, CGRenderConfig::EnableAutoResolution() ? gAutoResScale : 1.0f, CGRenderConfig::AutoResolutionMinScale());
+#endif
     targetframetime *= 1.0f - CGRenderConfig::AutoResolutionHeadRoom();
+#ifdef LEQ_ANDROID
+    if (::NLeq::WarpMode() == 1)
+        targetframetime = 0.025f;  // of 27.8: measured, up to 25.7 the rate holds; the rest is the compositor
+#endif
 
     float minscale = CGRenderConfig::AutoResolutionMinScale();
     float maxscale = CMath::Max(CGRenderConfig::AutoResolutionMaxScale(), minscale);
+#ifdef LEQ_ANDROID
+    // A person close to the player took 28 ms: below 36 pictures a second SpaceWarp has nothing to work with. Rather a smaller picture for that time
+    if (::NLeq::WarpMode() == 1 && minscale < maxscale)
+        minscale = CMath::Min(minscale, 0.6f);
+#endif
     float changespeed = CGRenderConfig::AutoResolutionChangeSpeed();
     unsigned int quantization = CGRenderConfig::AutoResolutionQuantization();
 
     float newscale = gAutoResScale + gAutoResScale * changespeed * (targetframetime - frametime) / targetframetime;
+#ifdef LEQ_ANDROID
+    // The rounding below throws small steps upwards away: the picture would stay at its smallest for good after one heavy moment
+    static float exact = 1.0f;
+    if (::NLeq::WarpMode() == 1 && quantization != 0) {
+        exact = CMath::Clamp(exact + exact * changespeed * (targetframetime - frametime) / targetframetime, minscale, maxscale);
+        const float step = 1.0f / (float)quantization;
+        newscale = exact > gAutoResScale + 1.5f * step || exact < gAutoResScale - 0.5f * step ? exact : gAutoResScale + 0.01f * step;
+    } else
+        exact = gAutoResScale;
+#endif
     if (quantization != 0)
     {
         newscale = CMath::Floor(newscale * (float)quantization) / (float)quantization;
@@ -295,6 +323,9 @@ void CGRenderer::UpdateAutoResolution(float frametime)
     {
         gAutoResScale = CGRenderConfig::ManualResolutionScale();
     }
+#ifdef LEQ_ANDROID
+    ::NLeq::gLevelWidth = (float)CGRenderConfig::ViewportSize(0, CGlobal<CGRenderTargetManager>(nullptr)->DisplaySize()).x;
+#endif
 
     lastgpuframetime = frametime;
 }
@@ -421,6 +452,10 @@ void CGRenderer::End(SGDisplay *display)
         const unsigned __int64 timeridx = currtimeridx % 2;
         SGThreadContext &timercontext = CGS::MainThreadContextNoLock();
         currgputime = CGRawInterface::GetElapsedTime(timercontext, frametimer[timeridx]);
+#ifdef LEQ_ANDROID
+        if (::NLeq::Prof())
+            ::NLeq::ProfCount(::NLeq::ProfName("GPU timer of the engine"), currgputime);
+#endif
     }
 
     const CGlobal<CGRenderTargetManager> rtmgr(nullptr);
@@ -515,6 +550,21 @@ void CGRenderer::Render(const SGDisplay *display)
         }
     }
 
+#ifdef LEQ_ANDROID
+    if (::NLeq::gStateSort) {
+        LEQ_ZONE("sort by state");
+        for (unsigned __int64 vpidx = 0; vpidx < numviewports; ++vpidx) {
+            if (::NLeq::gStateSort & 1) {
+                RenderPool(CGRenderPool::eForwardOpaques, vpidx).SortByState();
+                RenderPool(CGRenderPool::eOpaqueAlphaTested, vpidx).SortByState();
+            }
+            if (::NLeq::gStateSort & 2) {
+                RenderPool(CGRenderPool::ePrepass, vpidx).SortByState();
+                RenderPool(CGRenderPool::eAlphaTestPrepass, vpidx).SortByState();
+            }
+        }
+    }
+#endif
     CGlobal<CTaskScheduler> scheduler(nullptr);
     for (unsigned __int64 vpidx = 0; vpidx < numviewports; ++vpidx)
     {
@@ -542,8 +592,15 @@ void CGRenderer::Render(const SGDisplay *display)
     CGlobal<CGEngineUniforms<SGPerFrameUniforms> > frameuniforms(nullptr);
     frameuniforms->Uniforms().k_enable_alt_fx = CountDrawData(CGRenderPool::eAlternateFXGeo) > 0;
 
+#ifdef LEQ_ANDROID
+    {
+        SGMarker marker_(CGS::MainThreadContextNoLock(), "Uploads");
+#endif
     for (unsigned __int64 ruciter = 0; ruciter < rucontexts.Used(); ++ruciter)
         rucontexts[ruciter]->UploadDataToGPU();
+#ifdef LEQ_ANDROID
+    }
+#endif
 
     {
         SGThreadContext &mainctxt = CGS::MainThreadContextNoLock();

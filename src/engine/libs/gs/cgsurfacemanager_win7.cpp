@@ -1,6 +1,12 @@
 #ifndef RAD_ASSERT_LOG
 #define RAD_ASSERT_LOG(cond) do { do { } while (0); } while (0)
 #endif
+#ifdef LEQ_ANDROID
+#include "leq_test.h"
+#endif
+#ifdef LEQ_ANDROID
+#include "leq_win.h"
+#endif
 #include "engine/libs/gs/cgresourcetracker.h"
 #include "engine/libs/numerics/srbftypes.h"
 #include "os/csysfile.h"
@@ -14,6 +20,9 @@
 #include "gs/cgs_win_xb1.h"
 #include <dxgi.h>
 #include <dxgi1_5.h>
+#ifdef LEQ_ANDROID
+HRESULT leqCreateSwapChain(ID3D11Device *device, const DXGI_SWAP_CHAIN_DESC *desc, IDXGISwapChain **out);  // port/src/leq_swapchain.cpp
+#endif
 #include "gs/cgsurfacemanager.h"
 #include "essentials/cmemorycontext.h"
 #include "numerics/cmath.h"
@@ -24,6 +33,7 @@
 #include <d3d11.h>
 #include "engine/libs/gs/cgtables_win7.h"
 #include "containers/cfixedstring.h"
+#include "gs/leq_backend.h"
 
 namespace NRadEngine {
 static void SetDebugName(ID3D11DeviceChild *object, const char *name) {
@@ -136,6 +146,7 @@ void CGSurfaceManager::CreateTexture2D(SGTextureData &texture, unsigned __int64 
                                        unsigned __int64 arrayslices, unsigned int computetarget, unsigned int autogenmips, EMSAAMode msaamode,
                                        EEQAASamples eqaasamples, unsigned int forcearray, CAllocator &allocator, const void *data, const char *name)
 {
+    LEQ_TO_VK(CreateTexture2D_Vk(texture, width, height, memsize, fmt, nmips, dynamic, rendertarget, cubemap, arrayslices, computetarget, autogenmips, msaamode, eqaasamples, forcearray, allocator, data, name));
     RAD_ASSERT_LOG(width > 0 && height > 0);
     RAD_ASSERT_LOG(fmt < kNumTextureFormats);
     const DXGI_FORMAT format = (DXGI_FORMAT)kTextureFmt[fmt];
@@ -185,6 +196,10 @@ void CGSurfaceManager::CreateTexture2D(SGTextureData &texture, unsigned __int64 
 
     ID3D11Texture2D *textureresource = nullptr;
     gContext.device->CreateTexture2D(&texdesc, subresourcedata, &textureresource);
+#ifdef LEQ_ANDROID
+    if (textureresource && (texdesc.BindFlags & (D3D11_BIND_RENDER_TARGET | D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_UNORDERED_ACCESS)))
+        NLeq::TestTexture(textureresource, name);
+#endif
     if (subresourcedata)
         RAD_DELETE_ARRAY_IN_(CMemoryContext::System(), subresourcedata);
     if (!textureresource) {
@@ -243,6 +258,7 @@ void CGSurfaceManager::CreateTexture2D(SGTextureData &texture, unsigned __int64 
 namespace NRadEngine {
 void CGSurfaceManager::CreateTexture2D(SGTextureData &texture, unsigned __int64 width, unsigned __int64 height, unsigned __int64 &memsize, ETextureFormat fmt, unsigned __int64 nmips, unsigned int cubemap,
     unsigned __int64 arrayslices, unsigned int computetarget, unsigned int autogenmips, EMSAAMode msaamode, EEQAASamples eqaa, unsigned int forcearraytexture, SGRTAllocator &allocator, const char *name) {
+    LEQ_TO_VK(CreateTexture2D_Vk(texture, width, height, memsize, fmt, nmips, cubemap, arrayslices, computetarget, autogenmips, msaamode, eqaa, forcearraytexture, allocator, name));
     CreateTexture2D(texture, width, height, memsize, fmt, nmips, 0, 1, cubemap, arrayslices, computetarget, autogenmips, msaamode, eqaa, forcearraytexture, *allocator.allocator, nullptr, name);
 }
 }
@@ -250,6 +266,7 @@ void CGSurfaceManager::CreateTexture2D(SGTextureData &texture, unsigned __int64 
 namespace NRadEngine {
 
 void CGSurfaceManager::CreateStagingTexture(SGTextureBuffer &texture, unsigned __int64 width, unsigned __int64 height, ETextureFormat fmt, CAllocator &allocator) {
+    LEQ_TO_VK(CreateStagingTexture_Vk(texture, width, height, fmt, allocator));
     D3D11_TEXTURE2D_DESC texdesc;
     texdesc.Width = (unsigned int)width;
     texdesc.Height = (unsigned int)height;
@@ -277,6 +294,7 @@ void CGSurfaceManager::CreateStagingTexture(SGTextureBuffer &texture, unsigned _
 namespace NRadEngine {
 void CGSurfaceManager::CreateTexture3D(SGTextureData &result, unsigned __int64 width, unsigned __int64 height, unsigned __int64 depth, unsigned __int64 &memsize, unsigned __int64 nmips,
     ETextureFormat format, unsigned int computetarget, unsigned int autogenmips, SGRTAllocator &allocator, const char *name) {
+    LEQ_TO_VK(CreateTexture3D_Vk(result, width, height, depth, memsize, nmips, format, computetarget, autogenmips, allocator, name));
     D3D11_TEXTURE3D_DESC texdesc;
     texdesc.Width = (unsigned int)width;
     texdesc.Height = (unsigned int)height;
@@ -315,6 +333,7 @@ void CGSurfaceManager::CreateTexture3D(SGTextureData &texture, unsigned __int64 
                                        unsigned __int64 nmips, ETextureFormat fmt, unsigned int dynamic, unsigned int rendertarget, unsigned int computetarget,
                                        unsigned int autogenmips, CAllocator &allocator, const void *data, const char *name)
 {
+    LEQ_TO_VK(CreateTexture3D_Vk(texture, width, height, depth, memsize, nmips, fmt, dynamic, rendertarget, computetarget, autogenmips, allocator, data, name));
     RAD_ASSERT_LOG(width > 0 && height > 0 && depth > 0);
     RAD_ASSERT_LOG(fmt < kNumTextureFormats);
     const DXGI_FORMAT format = (DXGI_FORMAT)kTextureFmt[fmt];
@@ -394,6 +413,7 @@ void CGSurfaceManager::CreateTexture3D(SGTextureData &texture, unsigned __int64 
 
 namespace NRadEngine {
 void CGSurfaceManager::CreateTexture2DArraySlices(const SGTextureData &basetexture, SGTextureData *slices, unsigned __int64 slicescount, const char *name) {
+    LEQ_TO_VK(CreateTexture2DArraySlices_Vk(basetexture, slices, slicescount, name));
     ID3D11ShaderResourceView *basesrv = basetexture.texture.data;
     ID3D11Resource *resource = nullptr;
     basesrv->GetResource(&resource);
@@ -433,6 +453,7 @@ void CGSurfaceManager::CreateTexture2DArraySlices(const SGTextureData &basetextu
 namespace NRadEngine {
 void CGSurfaceManager::CloneTex2DDescriptor(SGTextureData &dst, const SGTextureData &src, const char *name)
 {
+    LEQ_TO_VK(CloneTex2DDescriptor_Vk(dst, src, name));
     dst.texture = src.texture;
     dst.texture.data->AddRef();
 }
@@ -443,6 +464,7 @@ void GetFullScreenDisplayMode(unsigned __int64, unsigned __int64, DXGI_FORMAT, D
 SGDisplay CGSurfaceManager::CreateDisplay(int *hwnd, unsigned __int64 &width, unsigned __int64 &height, unsigned __int64 &memsize, ETextureFormat fmt,
                                           EWindowMode mode)
 {
+    LEQ_TO_VK(CreateDisplay_Vk(hwnd, width, height, memsize, fmt, mode));
     RAD_ASSERT_LOG(gContext.dxgifactory != nullptr);
     RAD_ASSERT_LOG(gContext.device != nullptr);
     RAD_ASSERT_LOG(fmt < kNumTextureFormats);
@@ -499,10 +521,16 @@ SGDisplay CGSurfaceManager::CreateDisplay(int *hwnd, unsigned __int64 &width, un
     display.curmode = mode;
 
     IDXGISwapChain *swapchain = nullptr;
+#ifdef LEQ_ANDROID
+    leqCreateSwapChain(gContext.device, &desc, &swapchain);  // no window on the headset
+#else
     gContext.dxgifactory->CreateSwapChain(gContext.device, &desc, &swapchain);
+#endif
     if (!swapchain)
         return SGDisplay();
+#ifndef LEQ_ANDROID
     gContext.dxgifactory->MakeWindowAssociation(desc.OutputWindow, DXGI_MWA_NO_ALT_ENTER);
+#endif
     if (mode == eFullScreen) {
         swapchain->ResizeTarget(&fsmode);
         swapchain->SetFullscreenState(TRUE, gContext.outputs[displayidx]);
@@ -537,6 +565,7 @@ SGDisplay CGSurfaceManager::CreateDisplay(int *hwnd, unsigned __int64 &width, un
 namespace NRadEngine {
 
 SGRenderTarget CGSurfaceManager::CreateRenderTargetFromTexture(const SGTextureData &texture, ETextureFormat format, EMSAAMode msaamode, EEQAASamples eqaamode, const char *name) {
+    LEQ_TO_VK(CreateRenderTargetFromTexture_Vk(texture, format, msaamode, eqaamode, name));
     ID3D11Resource *resource = nullptr;
     texture.texture.data->GetResource(&resource);
 
@@ -575,6 +604,7 @@ SGRenderTarget CGSurfaceManager::CreateRenderTargetFromTexture(const SGTextureDa
 namespace NRadEngine {
 void CGSurfaceManager::CreateRenderTargetArrayFromTexture(const SGTextureData &texture, ETextureFormat format, EMSAAMode msaamode, EEQAASamples eqaamode, SGRenderTarget *const rts, const char *name)
 {
+    LEQ_TO_VK(CreateRenderTargetArrayFromTexture_Vk(texture, format, msaamode, eqaamode, rts, name));
     ID3D11Resource *resource = nullptr;
     texture.texture.data->GetResource(&resource);
 
@@ -609,6 +639,7 @@ void CGSurfaceManager::CreateRenderTargetArrayFromTexture(const SGTextureData &t
 namespace NRadEngine {
 SGRenderTarget CGSurfaceManager::CreateRenderTargetFromDisplay(const SGDisplay &display, unsigned __int64 index, ETextureFormat format, const char *name)
 {
+    LEQ_TO_VK(CreateRenderTargetFromDisplay_Vk(display, index, format, name));
     IDXGISwapChain *swapchain = display.data;
     ID3D11Texture2D *bbtexture = nullptr;
     ID3D11RenderTargetView *rtview = nullptr;
@@ -632,13 +663,14 @@ SGRenderTarget CGSurfaceManager::CreateRenderTargetFromDisplay(const SGDisplay &
 }
 
 namespace NRadEngine {
-SGRenderTarget CGSurfaceManager::CreateRenderTargetFromDepthTarget(const SGDepthTarget &) { return SGRenderTarget(); }
+SGRenderTarget CGSurfaceManager::CreateRenderTargetFromDepthTarget(const SGDepthTarget &arg0) { LEQ_TO_VK(CreateRenderTargetFromDepthTarget_Vk(arg0)); return SGRenderTarget(); }
 }
 
 namespace NRadEngine {
 
 SGReadbackTexture2D CGSurfaceManager::CreateReadbackTexture2D(unsigned __int64 width, unsigned __int64 height, unsigned int &rowpitch, ETextureFormat fmt, ETileMode tilemode, const char *name)
 {
+    LEQ_TO_VK(CreateReadbackTexture2D_Vk(width, height, rowpitch, fmt, tilemode, name));
     unsigned int format = kTextureFmt[fmt];
 
     D3D11_TEXTURE2D_DESC desc;
@@ -667,6 +699,7 @@ SGReadbackTexture2D CGSurfaceManager::CreateReadbackTexture2D(unsigned __int64 w
 }
 
 NRadEngine::SGReadbackBuffer NRadEngine::CGSurfaceManager::CreateReadbackBuffer(unsigned __int64 size, const char * name) {
+    LEQ_TO_VK(CreateReadbackBuffer_Vk(size, name));
     D3D11_BUFFER_DESC desc;
     desc.ByteWidth = (unsigned int)size;
     desc.Usage = D3D11_USAGE_STAGING;
@@ -690,6 +723,7 @@ SGDepthTargetData CGSurfaceManager::CreateDepthBuffer(unsigned __int64 width, un
                                                       unsigned __int64 &memsize, ETextureFormat fmt, unsigned int textureinput, unsigned int shadowbuffer,
                                                       unsigned int unused0, unsigned int unused1, EMSAAMode msaamode, SGRTAllocator &allocator, const char *name)
 {
+    LEQ_TO_VK(CreateDepthBuffer_Vk(width, height, arraysize, texture, stenciltexture, htilebuffer, readonlydepth, memsize, fmt, textureinput, shadowbuffer, unused0, unused1, msaamode, allocator, name));
     RAD_ASSERT_LOG(width > 0 && height > 0);
     RAD_ASSERT_LOG(fmt < kNumTextureFormats);
     RAD_ASSERT_LOG(kTextureFmt[fmt] != (unsigned int)-1);
@@ -819,6 +853,7 @@ SGDepthTargetData CGSurfaceManager::CreateDepthBuffer(unsigned __int64 width, un
 namespace NRadEngine {
 void CGSurfaceManager::CreateDepthBufferArraySlices(SGDepthTargetData basedepth, SGDepthTargetData *const slices, const char *name)
 {
+    LEQ_TO_VK(CreateDepthBufferArraySlices_Vk(basedepth, slices, name));
     ID3D11DepthStencilView *basedsv = basedepth.data;
     ID3D11Resource *resource = nullptr;
     basedsv->GetResource(&resource);
@@ -857,9 +892,10 @@ void CGSurfaceManager::CreateDepthBufferArraySlices(SGDepthTargetData basedepth,
 namespace NRadEngine {
 void GetFullScreenDisplayMode(unsigned __int64, unsigned __int64, DXGI_FORMAT, DXGI_MODE_DESC &, int *);
 
-void CGSurfaceManager::ResizeDisplay(SGDisplay &display, unsigned __int64 &width, unsigned __int64 &height, unsigned __int64 &memsize, unsigned __int64 &,
+void CGSurfaceManager::ResizeDisplay(SGDisplay &display, unsigned __int64 &width, unsigned __int64 &height, unsigned __int64 &memsize, unsigned __int64 &arg4,
                                      ETextureFormat fmt, EWindowMode mode, int *hwnd)
 {
+    LEQ_TO_VK(ResizeDisplay_Vk(display, width, height, memsize, arg4, fmt, mode, hwnd));
     RAD_ASSERT_LOG(display != nullptr);
     RAD_ASSERT_LOG(gContext.device != nullptr);
     RAD_ASSERT_LOG(width > 0 && height > 0);
@@ -905,14 +941,16 @@ void CGSurfaceManager::ResizeDisplay(SGDisplay &display, unsigned __int64 &width
 }
 }
 namespace NRadEngine {
-void CGSurfaceManager::DestroyTexture(SGTextureData &texture, unsigned int , unsigned int )
+void CGSurfaceManager::DestroyTexture(SGTextureData &texture, unsigned int arg1, unsigned int arg2)
 {
+    LEQ_TO_VK(DestroyTexture_Vk(texture, arg1, arg2));
     if (texture.texture.data) { texture.texture.data->Release(); texture.texture.data = nullptr; }
 }
 }
 namespace NRadEngine {
 void CGSurfaceManager::DestroyStagingTexture(SGTextureBuffer &texture)
 {
+    LEQ_TO_VK(DestroyStagingTexture_Vk(texture));
     if (texture.data) { texture.data->Release(); texture.data = nullptr; }
 }
 }
@@ -920,6 +958,7 @@ void CGSurfaceManager::DestroyStagingTexture(SGTextureBuffer &texture)
 namespace NRadEngine {
 void CGSurfaceManager::DestroyDisplay(SGDisplay &display)
 {
+    LEQ_TO_VK(DestroyDisplay_Vk(display));
     if (!display.data)
         return;
     if (display.backbuffer) {
@@ -939,24 +978,28 @@ void CGSurfaceManager::DestroyDisplay(SGDisplay &display)
 namespace NRadEngine {
 void CGSurfaceManager::DestroyRenderTarget(SGRenderTarget &target)
 {
+    LEQ_TO_VK(DestroyRenderTarget_Vk(target));
     if (target.data) { target.data->Release(); target.data = nullptr; }
 }
 }
 namespace NRadEngine {
 void CGSurfaceManager::DestroyOutputTexture(SGTextureOutput &texture)
 {
+    LEQ_TO_VK(DestroyOutputTexture_Vk(texture));
     if (texture.data) { texture.data->Release(); texture.data = nullptr; }
 }
 }
 namespace NRadEngine {
 void CGSurfaceManager::DestroyDepthBuffer(SGDepthTargetData &depth)
 {
+    LEQ_TO_VK(DestroyDepthBuffer_Vk(depth));
     if (depth.data) { depth.data->Release(); depth.data = nullptr; }
 }
 }
 namespace NRadEngine {
 void CGSurfaceManager::DestroyDepthBuffer(SGDepthTargetData &depth, SGDepthTargetData *const readonlydepth, SGBufferInput &htilebuffer, unsigned int destroydescriptors)
 {
+    LEQ_TO_VK(DestroyDepthBuffer_Vk(depth, readonlydepth, htilebuffer, destroydescriptors));
     if (!depth.data)
         return;
     depth.data->Release();
@@ -975,18 +1018,21 @@ void CGSurfaceManager::DestroyDepthBuffer(SGDepthTargetData &depth, SGDepthTarge
 namespace NRadEngine {
 void CGSurfaceManager::DestroyReadbackTexture(SGReadbackTexture2D &texture)
 {
+    LEQ_TO_VK(DestroyReadbackTexture_Vk(texture));
     if (texture.data) { texture.data->Release(); texture.data = nullptr; }
 }
 }
 namespace NRadEngine {
 void CGSurfaceManager::DestroyReadbackBuffer(SGReadbackBuffer &buffer)
 {
+    LEQ_TO_VK(DestroyReadbackBuffer_Vk(buffer));
     if (buffer.data) { buffer.data->Release(); buffer.data = nullptr; }
 }
 }
 namespace NRadEngine {
 void CGSurfaceManager::DestroyBufferOutput(SGBufferOutput &bufferoutput)
 {
+    LEQ_TO_VK(DestroyBufferOutput_Vk(bufferoutput));
     if (!bufferoutput.data)
         return;
     bufferoutput.data->Release();
@@ -995,6 +1041,7 @@ void CGSurfaceManager::DestroyBufferOutput(SGBufferOutput &bufferoutput)
 }
 namespace NRadEngine {
 void *CGSurfaceManager::Lock(const SGTextureBuffer &texture, unsigned int &pitch) {
+    LEQ_TO_VK(Lock_Vk(texture, pitch));
     ID3D11Resource *resource = texture.data;
     SGThreadContext &context = CGS::MainThreadContext();
     D3D11_MAPPED_SUBRESOURCE mapped;
@@ -1005,6 +1052,7 @@ void *CGSurfaceManager::Lock(const SGTextureBuffer &texture, unsigned int &pitch
 }
 namespace NRadEngine {
 void CGSurfaceManager::Unlock(const SGTextureBuffer &texture) {
+    LEQ_TO_VK(Unlock_Vk(texture));
     ID3D11Resource *resource = texture.data;
     SGThreadContext &context = CGS::MainThreadContext();
     context.data->Unmap(resource, 0);
@@ -1013,6 +1061,7 @@ void CGSurfaceManager::Unlock(const SGTextureBuffer &texture) {
 namespace NRadEngine {
 void *CGSurfaceManager::Lock(SGReadbackTexture2D &texture, unsigned int &pitch)
 {
+    LEQ_TO_VK(Lock_Vk(texture, pitch));
     D3D11_MAPPED_SUBRESOURCE mapped;
     CGS::MainThreadContext().data->Map(texture.data, 0, D3D11_MAP_READ, 0, &mapped);
     if (!mapped.pData) {
@@ -1026,12 +1075,14 @@ void *CGSurfaceManager::Lock(SGReadbackTexture2D &texture, unsigned int &pitch)
 namespace NRadEngine {
 void CGSurfaceManager::Unlock(SGReadbackTexture2D &texture)
 {
+    LEQ_TO_VK(Unlock_Vk(texture));
     CGS::MainThreadContext().data->Unmap(texture.data, 0);
 }
 }
 namespace NRadEngine {
 void *CGSurfaceManager::Lock(const SGReadbackBuffer &buffer)
 {
+    LEQ_TO_VK(Lock_Vk(buffer));
     D3D11_MAPPED_SUBRESOURCE mapped;
     CGS::MainThreadContext().data->Map(buffer.data, 0, D3D11_MAP_READ, 0, &mapped);
     if (!mapped.pData) {
@@ -1044,6 +1095,7 @@ void *CGSurfaceManager::Lock(const SGReadbackBuffer &buffer)
 namespace NRadEngine {
 void CGSurfaceManager::Unlock(const SGReadbackBuffer &buffer)
 {
+    LEQ_TO_VK(Unlock_Vk(buffer));
     CGS::MainThreadContext().data->Unmap(buffer.data, 0);
 }
 }
@@ -1051,6 +1103,7 @@ void CGSurfaceManager::Unlock(const SGReadbackBuffer &buffer)
 namespace NRadEngine {
 unsigned __int64 CGSurfaceManager::PresentDisplay(SGDisplay &display, unsigned __int64 buffer, EWindowMode windowmode)
 {
+    LEQ_TO_VK(PresentDisplay_Vk(display, buffer, windowmode));
     if (CGRenderConfig::VREnabled())
         return 0;
     IDXGISwapChain *swapchain = display.data;
@@ -1070,11 +1123,12 @@ unsigned __int64 CGSurfaceManager::PresentDisplay(SGDisplay &display, unsigned _
 }
 
 namespace NRadEngine {
-unsigned int CGSurfaceManager::GetTextureFormatSize(ETextureFormat format) { return kTextureSize[format]; }
+unsigned int CGSurfaceManager::GetTextureFormatSize(ETextureFormat format) { LEQ_TO_VK(GetTextureFormatSize_Vk(format)); return kTextureSize[format]; }
 }
 
 namespace NRadEngine {
 void CGSurfaceManager::CopyImageToTarget(SGRenderTarget target, const char *filepath) {
+    LEQ_TO_VK(CopyImageToTarget_Vk(target, filepath));
     if (!CSysFile::FileExists(filepath, 0))
         return;
     static ID3D11Resource *imagetexture;
@@ -1118,6 +1172,7 @@ void CGSurfaceManager::CopyImageToTarget(SGRenderTarget target, const char *file
 namespace NRadEngine {
 SGTextureData CGSurfaceManager::CreateCubeTexture(unsigned __int64 size, ETextureFormat fmt, unsigned __int64 nmips, const void *init, unsigned __int64 &memsize, unsigned __int64 arrayslices, unsigned int forcearraytexture, CAllocator &allocator, const char *name)
 {
+    LEQ_TO_VK(CreateCubeTexture_Vk(size, fmt, nmips, init, memsize, arrayslices, forcearraytexture, allocator, name));
     SGTextureData result;
     CreateTexture2D(result, size, size, memsize, fmt, nmips, 0, 0, 1, arrayslices, 0, 0, (EMSAAMode)0, (EEQAASamples)5, forcearraytexture, allocator, init, name);
     return result;
@@ -1126,6 +1181,7 @@ SGTextureData CGSurfaceManager::CreateCubeTexture(unsigned __int64 size, ETextur
 
 namespace NRadEngine {
 SGTextureOutput CGSurfaceManager::CreateOutputTexture(SGTextureData tex, ETextureFormat format, const char *name) {
+    LEQ_TO_VK(CreateOutputTexture_Vk(tex, format, name));
     ID3D11Resource *resource = NULL;
     tex.texture.data->GetResource(&resource);
 
@@ -1161,6 +1217,7 @@ SGTextureOutput CGSurfaceManager::CreateOutputTexture(SGTextureData tex, ETextur
 namespace NRadEngine {
 SGIndirectArgs CGSurfaceManager::CreateIndirectArgs(unsigned __int64 size, unsigned int useasbufferinput, unsigned int useasbufferoutput, CAllocator &allocator, const void *init, const char *name)
 {
+    LEQ_TO_VK(CreateIndirectArgs_Vk(size, useasbufferinput, useasbufferoutput, allocator, init, name));
     SGIndirectArgs result;
     D3D11_BUFFER_DESC desc;
     desc.BindFlags = 0;
@@ -1186,6 +1243,7 @@ SGIndirectArgs CGSurfaceManager::CreateIndirectArgs(unsigned __int64 size, unsig
 namespace NRadEngine {
 SGBufferOutput CGSurfaceManager::CreateBufferOutputFromIndirectArgs(const SGIndirectArgs &args)
 {
+    LEQ_TO_VK(CreateBufferOutputFromIndirectArgs_Vk(args));
     SGBufferOutput result;
     D3D11_BUFFER_DESC desc;
     args.data->GetDesc(&desc);
@@ -1202,6 +1260,7 @@ SGBufferOutput CGSurfaceManager::CreateBufferOutputFromIndirectArgs(const SGIndi
 namespace NRadEngine {
 void CGSurfaceManager::DestroyIndirectArgs(SGIndirectArgs &args)
 {
+    LEQ_TO_VK(DestroyIndirectArgs_Vk(args));
     if (args.data) { args.data->Release(); args.data = nullptr; }
 }
 }

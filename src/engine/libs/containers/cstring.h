@@ -25,7 +25,7 @@ public:
     char Last() const;
     char & Last();
     void SetUsed(unsigned __int64, unsigned int);
-    CString(const ::NRadEngine::CMemParmsT<unsigned __int64> &);
+    CString(const ::NRadEngine::CMemParmsT<unsigned __int64> & = ::NRadEngine::CMemParmsT<unsigned __int64>());
     CString(const ::NRadEngine::CMemParmsT<unsigned __int64> &, const char *, unsigned int);
     CString(const char *, const char *, unsigned int, const ::NRadEngine::CMemParmsT<unsigned __int64> &);
     CString(const char *, unsigned int, const ::NRadEngine::CMemParmsT<unsigned __int64> &);
@@ -66,7 +66,7 @@ public:
     unsigned __int64 LastIndexOf(char, unsigned int, unsigned __int64) const;
     unsigned __int64 LastIndexOf(const ::NRadEngine::CString &, unsigned int, unsigned __int64) const;
     unsigned __int64 SPrintF(const char *, ...);
-    unsigned __int64 VSPrintF(const char *, char *);
+    unsigned __int64 VSPrintF(const char *, va_list);
     unsigned __int64 SAppendF(const char *, ...);
     unsigned __int64 VSAppendF(const char *, char *);
     unsigned int Equal(const char *, unsigned int) const;
@@ -128,7 +128,7 @@ namespace NRadEngine {
 }
 namespace NRadEngine {
 }
-inline NRadEngine::CString::CString(const ::NRadEngine::CMemParmsT<unsigned __int64> &p = ::NRadEngine::CMemParmsT<unsigned __int64>()) : ::NRadEngine::CTable<char>(p) {}
+inline NRadEngine::CString::CString(const ::NRadEngine::CMemParmsT<unsigned __int64> &p) : ::NRadEngine::CTable<char>(p) {}
 inline unsigned int NRadEngine::CString::Equal(const char *s, unsigned int matchcase) const { return Compare(s, matchcase) == 0; }
 inline void NRadEngine::CString::SetUsed(unsigned __int64 n, unsigned int z) {
     CTableA<char, 0>::SetUsed(n, z);

@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "engine/libs/physics/cphjoint.h"
 #include "physics/cphjoint.h"
 #include "numerics/c3vector.h"
@@ -725,7 +728,12 @@ void CPhJoint::Accumulate(const CTransfQ &frame, float weight)
     const C3Vector lin_ = (com - world.T()) * rot + frame.T() - com;
     C3Vector ang_(0.0f);
     rot.ToAngleAxis(ang_);
+#ifdef LEQ_ANDROID
+    for (unsigned int tries = 0; !mutex.Lock();)
+        ::NLeq::WaitABit(tries);
+#else
     while (!mutex.Lock()) {}
+#endif
     lin += lin_ * weight;
     ang += ang_ * weight;
     sum += weight;

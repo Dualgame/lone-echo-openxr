@@ -22,7 +22,10 @@ static const char *kMagicUuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 }
 
 namespace NRadEngine {
-inline unsigned short CUriContainer::Port() const { return HasPort() ? port : SUriScheme::kPortDefaults[scheme]; }
+#ifndef LEQ_ANDROID  // the port has no such copy in ctcpbroadcaster.obj
+inline
+#endif
+unsigned short CUriContainer::Port() const { return HasPort() ? port : SUriScheme::kPortDefaults[scheme]; }
 }
 
 namespace NRadEngine {

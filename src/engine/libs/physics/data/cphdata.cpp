@@ -1022,6 +1022,7 @@ int SPhZoneData::Serialize(CSerializer &s) {
 }
 }
 
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 namespace NRadEngine {
 int CPhData::Serialize(CSerializer &s) {
     RAD_RETURN_ON_ERROR(SerializeItem(s, bonecount, RAD_SYM("bonecount")));
@@ -1080,3 +1081,4 @@ int CPhData::Serialize(CSerializer &s) {
     return 0;
 }
 }
+#endif

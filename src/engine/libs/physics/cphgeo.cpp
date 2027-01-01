@@ -730,6 +730,7 @@ int SPhGeoFull::Serialize(CSerializer &s) {
 }
 
 namespace NRadEngine {
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 int SPhGeoSphere::Serialize(CSerializer &s) {
     RAD_RETURN_ON_ERROR(particles.SerializeHeader(s));
     RAD_RETURN_ON_ERROR(SerializeItem(s, bpartsn, RAD_SYM("bpartsn")));
@@ -756,6 +757,7 @@ int SPhGeoSphere::Serialize(CSerializer &s) {
     RAD_RETURN_ON_ERROR(sphgrid.SerializeData(s));
     return 0;
 }
+#endif
 }
 namespace NRadEngine {
 const char *StandIn_cphgeo(int on) { return on ? "Yes" : "No"; }

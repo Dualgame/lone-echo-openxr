@@ -18,6 +18,9 @@ static_assert(sizeof(::NRadEngine::CReentrantMutex) == 16, "sizeof NRadEngine::C
 static_assert(offsetof(::NRadEngine::CReentrantMutex, threadid) == 0, "offsetof NRadEngine::CReentrantMutex::threadid");
 static_assert(offsetof(::NRadEngine::CReentrantMutex, lockscount) == 8, "offsetof NRadEngine::CReentrantMutex::lockscount");
 
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "engine/libs/os/thread/csysthread.h"
 #ifndef RAD_ASSERT
 #define RAD_ASSERT(cond) do { } while (0)
@@ -38,8 +41,13 @@ inline unsigned int CReentrantMutex::AttemptLock() {
     return 0;
 }
 inline void CReentrantMutex::Lock() {
+#ifdef LEQ_ANDROID
+    for (unsigned int tries = 0; !AttemptLock();)
+        ::NLeq::WaitABit(tries);
+#else
     while (!AttemptLock()) {
     }
+#endif
 }
 inline void CReentrantMutex::Unlock() {
     unsigned __int64 id;

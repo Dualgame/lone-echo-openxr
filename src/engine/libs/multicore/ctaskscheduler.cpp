@@ -4,6 +4,9 @@
 #include "engine/libs/threading/cthreaddata.h"
 #include "engine/libs/threading/clockfreepool.h"
 #include "engine/libs/threading/clockfreequeue.h"
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 
 namespace NRadEngine {
 CTaskScheduler::CTaskScheduler()
@@ -149,6 +152,9 @@ unsigned int CTaskScheduler::AddTask(void (*callback)(CTaskKernel &, const STask
     }
     if (!status && group)
         CSysThread::AtomicDecrementVariable64(&group->value);
+#ifdef LEQ_ANDROID
+    ::NLeq::WorkAdded();
+#endif
     if (status)
         ForceWakeAutoSleepKernels();
     return status;

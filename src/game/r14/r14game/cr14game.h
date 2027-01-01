@@ -346,6 +346,9 @@ public:
     ::NRadEngine::NRadGame::CR14NetGameMT * NetGameMT() const;
     unsigned int Multiplayer() const;
     unsigned int MultiplayerApp() const;
+#ifdef LEQ_BOTH
+    void LeqSaveSettings() { SaveSettings(MultiplayerApp()); }  // leq_menu.cpp
+#endif
     void SetMultiplayerApp();
     void SetStarRenderingIntensity(float);
     void LoadSettings(unsigned int);

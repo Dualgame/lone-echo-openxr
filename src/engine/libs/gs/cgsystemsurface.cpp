@@ -12,7 +12,9 @@
 #include "engine/libs/gs/cgtables_win7.h"
 #include "engine/libs/gs/cgresourcetracker.h"
 
+#ifndef LEQ_ANDROID
 #include "directxtex.h"
+#endif
 #include "engine/libs/essentials/cmemorycontext.h"
 #include "engine/libs/essentials/cmemory.h"
 #include "engine/libs/error/errormacros.h"
@@ -468,6 +470,9 @@ unsigned int CGSystemSurface::SaveExr(CStream &stream) {
 }
 }
 
+#ifdef LEQ_ANDROID
+unsigned int NRadEngine::CGSystemSurface::SavePng(CStream &) { return 0; }  // DirectXTex; SaveTga and SaveBitmap work
+#else
 namespace NRadEngine {
 
 unsigned int CGSystemSurface::SavePng(CStream &stream) {
@@ -502,6 +507,7 @@ unsigned int CGSystemSurface::SavePng(CStream &stream) {
     return 1;
 }
 }
+#endif
 
 namespace NRadEngine {
 void *CGSystemSurface::Lock()

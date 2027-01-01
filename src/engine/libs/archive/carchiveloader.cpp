@@ -1,3 +1,14 @@
+#ifdef LEQ_ANDROID
+#include <map>
+#include "leq_mem.h"
+#include "leq_package.h"
+#include "leq_platform.h"
+#endif
+#ifdef LEQ_ANDROID  // the load of a level is one task: a game thread that waits for something else took it and stood still for 330 ms
+#define LEQ_NOT_GAME_THREAD(S) ~(1u << ((S)->UsedKernels() - 1))
+#else
+#define LEQ_NOT_GAME_THREAD(S) (unsigned int)-1
+#endif
 #include "archive/carchiveloader.h"
 #include "engine/libs/archive/carchiveresource.h"
 #include "engine/libs/containers/cstackallocator.h"
@@ -75,8 +86,25 @@ namespace NRadEngine {
 
 int CArchiveLoader::LoadAllResources(CArchive &archive)
 {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("load all resources");
+#endif
     CArchiveSelect as_(&archive);
     PatchResourcePointers(archive);
+#ifdef LEQ_ANDROID
+    if (::NLeq::gMemTrack) {  // what the package keeps in memory, by asset type
+        const CMap<CArchiveKey, unsigned __int64> &assets = archive.Contents(ePrimarySubType);
+        std::map<unsigned __int64, std::pair<unsigned __int64, unsigned>> types;
+        for (unsigned __int64 i = 0; i < assets.Used(); ++i) {
+            auto &type = types[assets.GetKey(i)->identifier.category.value];
+            type.first += archive.header[ePrimarySubType].entries[assets.GetValue(i)].size;
+            ++type.second;
+        }
+        for (const auto &type : types)
+            if (type.second.first >= 65536)
+                ::NLeq::Log("PACKAGE %s type 0x%016llx %llu bytes %u assets", archive.Name().String(), (unsigned long long)type.first, (unsigned long long)type.second.first, type.second.second);
+    }
+#endif
     const CMap<CArchiveKey, unsigned __int64> &contents = archive.Contents(ePrimarySubType);
     const unsigned __int64 numcontents = contents.Used();
     CGlobal<CFileTypes> filetypes(0);
@@ -324,6 +352,26 @@ static int IssueIORequests(CSymbol64 resourcename, const CSymbol64 *assettypes, 
         SStreamingRequestData streamdata(context, i, context->assetallocators[i], nullptr, 0, 16, 0);
         streamdata.alignment = 2048;
         streamdata.suppressbreakonerr = !CEnvData<CErrorDb, 0>::Instance_().BreakOnError();
+#ifdef LEQ_ANDROID
+        if (i == ePrimarySubType) {
+            streamdata.alignment = ::NLeq::kPackageAlignment;
+            if (const size_t size = ::NLeq::PackageReady(filepath.Ascii())) {  // unpacked before: no read, both callbacks at once
+                void *memory = context->assetallocators[i]->AllocAligned(::NLeq::kPackageAlignment, size);
+                if (memory && ::NLeq::PackageMap(filepath.Ascii(), memory, size)) {
+                    streamdata.resultaddr = (char *)memory;
+                    streamdata.resultdatasize = size;
+                    streamdata.status = 2;
+                    CArchiveLoader::AsyncCallback(streamdata);
+                    CArchiveLoader::SyncCallback(streamdata);
+                    continue;
+                }
+                if (memory)
+                    context->assetallocators[i]->FreeAligned(memory);
+            } else {
+                ::NLeq::PackageExpect(context, filepath.Ascii());
+            }
+        }
+#endif
         RAD_RETURN_ON_ERROR(ioprocessor->ReadFileAsync(eStreamingArchive, filedata, streamdata, CArchiveLoader::SyncCallback, CArchiveLoader::AsyncCallback));
     }
     return 0;
@@ -338,8 +386,12 @@ static void DeleteArchiveLoadContext(SArchiveLoadContext *context)
             CMemory::SetProtection(context->resourcemem[i], context->resourcesizes[i], context->memoryprotfree[i]);
             if (i == eGPUSubType)
                 CGRawInterface::DeferredGpuFree(*context->assetallocators[eGPUSubType], context->resourcemem[eGPUSubType]);
-            else
+            else {
+#ifdef LEQ_ANDROID
+                ::NLeq::PackageRelease(context->resourcemem[i]);
+#endif
                 context->assetallocators[i]->FreeAligned(context->resourcemem[i]);
+            }
         }
     }
     CAllocator &alloc = *context->resourceallocator;
@@ -397,6 +449,10 @@ void CArchiveLoader::AsyncCallback(SStreamingRequestData &requestdata) {
         unsigned __int64 subtype = requestdata.userindex;
         context->resourcemem[subtype] = requestdata.resultaddr;
         context->resourcesizes[subtype] = requestdata.resultdatasize;
+#ifdef LEQ_ANDROID
+        if (subtype == ePrimarySubType)
+            ::NLeq::PackageKeep(context, requestdata.resultaddr, requestdata.resultdatasize);
+#endif
     }
 }
 }
@@ -575,7 +631,7 @@ int CArchiveLoader::AsyncLoadComplete(CSymbol64 name, CArchiveResource **archive
             } else if (CSysThread::AtomicUpdateVariable64(&context->loadcompleted, 0, 1)) {
                 if (CGlobal<CTaskScheduler>::Instance()) {
                     context->completiontask = scheduler->AddGroup();
-                    scheduler->AddTask(CompleteArchiveLoadTask, context, sizeof(*context), context->completiontask, nullptr, (unsigned int)-1, (unsigned int)-1,
+                    scheduler->AddTask(CompleteArchiveLoadTask, context, sizeof(*context), context->completiontask, nullptr, (unsigned int)-1, LEQ_NOT_GAME_THREAD(scheduler),
                                        eTaskPriorityNormal, "CArchiveLoader::CompleteArchiveLoad", 0x800000ff);
                     return 0;
                 } else {
@@ -629,7 +685,7 @@ int CArchiveLoader::UnloadArchive(CArchiveResource &resource, unsigned int async
     if (CGlobal<CTaskScheduler>::Instance() && async) {
         archives.RemoveKeyAt(resource.Name(), index);
         CSysThread::AtomicIncrementVariable32(&asyncunloadcount);
-        scheduler->AddTask(ArchiveUnloadTask, context, sizeof(*context), nullptr, nullptr, (unsigned int)-1, (unsigned int)-1, eTaskPriorityNormal,
+        scheduler->AddTask(ArchiveUnloadTask, context, sizeof(*context), nullptr, nullptr, (unsigned int)-1, LEQ_NOT_GAME_THREAD(scheduler), eTaskPriorityNormal,
                                             "CArchiveLoader::ArchiveUnload", 0x800000ff);
         return 0;
     }

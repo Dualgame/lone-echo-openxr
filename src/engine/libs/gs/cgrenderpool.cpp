@@ -1,5 +1,10 @@
 #include "gs/cgrenderpool.h"
 #include "containers/radixsort.h"
+#ifdef LEQ_ANDROID
+#include "gs/cgdrawdata.h"
+#include <algorithm>
+#include <vector>
+#endif
 
 namespace NRadEngine {
 void CGRenderPool::SortDescendingUint32()
@@ -16,6 +21,35 @@ void CGRenderPool::SortDescendingUint32()
     renderorder = &sorted;
 }
 }
+
+#ifdef LEQ_ANDROID
+// The game sorts transparent draws only; opaque ones come in the order of the scene, and two of three changed the shader and the material.
+// After the prepass their order does not matter for the picture. The same shaders go together, in them the same material; else the old order stays.
+namespace {
+struct SEntry {
+    const void *ps, *vs, *material;
+    unsigned int idx;
+    friend void swap(SEntry &a, SEntry &b) { const SEntry t = a; a = b, b = t; }  // the engine has a global swap of its own
+};
+}  // namespace
+void NRadEngine::CGRenderPool::SortByState() {
+    static thread_local std::vector<SEntry> entries;
+    const unsigned __int64 count = pooldata.Used();
+    if (count < 3)
+        return;
+    entries.clear();
+    for (unsigned __int64 i = 0; i < count; ++i) {
+        const CGDrawData &d = *pooldata[i];
+        entries.push_back({d.pstate.PixelShader().data, d.vstate.VertexShader().data, d.shaderset, (unsigned int)i});
+    }
+    std::sort(entries.begin(), entries.end(), [](const SEntry &a, const SEntry &b) {
+        return a.ps != b.ps ? a.ps < b.ps : a.vs != b.vs ? a.vs < b.vs : a.material != b.material ? a.material < b.material : a.idx < b.idx;
+    });
+    CTable<unsigned int> &order = *renderorder;
+    for (unsigned __int64 i = 0; i < count; ++i)
+        order[i] = entries[i].idx;
+}
+#endif
 
 namespace NRadEngine {
 static const char *kRenderPoolNames[CGRenderPool::kNumRenderPools] = {

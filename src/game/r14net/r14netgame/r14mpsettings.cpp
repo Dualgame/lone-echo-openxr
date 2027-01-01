@@ -219,10 +219,12 @@ void SetActiveSettingCategory(CSymbol64 category)
 }
 
 namespace NRadEngine { namespace NRadGame { namespace R14MP {
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 static bool LoadOutUI(SR14MPSettings &settings) {
     CGuiInspector inspector;
     return inspector.Output(settings);
 }
+#endif
 
 unsigned int LoadoutLabels(CFixedTable<const char *, 64> &labels) {
     labels.RemoveAll();
@@ -233,6 +235,7 @@ unsigned int LoadoutLabels(CFixedTable<const char *, 64> &labels) {
     return labels.Used() > 0;
 }
 
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 void ServerSettingsUI() {
     bool changed = false;
     kActiveSettings->changed = 0;
@@ -260,4 +263,5 @@ void ServerSettingsUI() {
     kActiveSettings->loadoutchanged = loadoutchanged;
     kActiveSettings->changed = changed;
 }
+#endif
 }}}

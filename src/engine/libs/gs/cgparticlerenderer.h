@@ -23,7 +23,7 @@ public:
     unsigned __int64 offset;
     ::NRadEngine::CMemBlock vbmem;
     ::NRadEngine::TTaskGroup * syncgroup;
-    long *barrier;
+    RAD_LONG *barrier;
     ::NRadEngine::CFixedTable<::NRadEngine::SParticleRenderSetupTask *,1024> tasks;
     CGParticleRenderer() : particlesrendered(0) , offset(0) , vbmem(0, CMemoryContext::CurrentPtr()) , syncgroup(0) , barrier(0) {
     }

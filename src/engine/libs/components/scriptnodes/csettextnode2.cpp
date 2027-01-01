@@ -1,3 +1,6 @@
+#ifdef LEQ_BOTH
+#include "engine/libs/script/leq_menu.h"
+#endif
 #include "engine/libs/components/scriptnodes/csettextnode2.h"
 #include "engine/libs/components/ccomponenthandle.h"
 #include "components/ccanvasuics.h"
@@ -18,6 +21,9 @@ void CSetText2Node::Enter(const SSetText2NodeData &data)
     }
     CCanvasUICS::MT *cs = handle.ComponentSystem<CCanvasUICS>();
     cs->SetText(handle.Component(), data.uiitemname, data.text.Ascii());
+#ifdef LEQ_BOTH
+    ::NLeq::MenuText(context->script->name, handle.ComponentSystem<CCanvasUICS>(), handle.Component(), data.uiitemname, data.text.Ascii());
+#endif
 }
 }
 

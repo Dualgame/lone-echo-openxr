@@ -7,16 +7,16 @@ namespace NRadEngine {
 
 template <class T> struct SProcessArrayTask {
     T task;
-    volatile long *index;
-    long span;
-    long count;
+    volatile RAD_LONG *index;
+    RAD_LONG span;
+    RAD_LONG count;
     void Main();
 };
 
 class CTaskScheduler {
 public:
     CFlagsT<unsigned int, 1> flags;
-    volatile long roundrobin;
+    volatile RAD_LONG roundrobin;
     CLockFreeQueue<STask> queues[4];
     CLockFreeQueue<STask> reject;
     CTaskKernelSleep autosleep;
@@ -56,7 +56,7 @@ public:
     template <class T> void Map(const T &, unsigned int, unsigned int, const char *, unsigned int);
     template <class T>
     CTaskTarget<T> WriteTask(const T &, TTaskGroup *, TTaskGroup *, unsigned int, unsigned int, ETaskPriority, const char *, unsigned int);
-    template <class T> void MapAsync(const T &, TTaskGroup *, volatile long *, unsigned int, unsigned int, const char *, unsigned int);
+    template <class T> void MapAsync(const T &, TTaskGroup *, volatile RAD_LONG *, unsigned int, unsigned int, const char *, unsigned int);
 };
 static_assert(sizeof(::NRadEngine::CTaskScheduler) == 1960, "sizeof NRadEngine::CTaskScheduler");
 static_assert(sizeof(CTaskScheduler) == 1960 && offsetof(CTaskScheduler, reject) == 0x568 && offsetof(CTaskScheduler, autosleep) == 0x6c0 &&
@@ -67,7 +67,7 @@ template <class T>
 CTaskTarget<T> CTaskScheduler::WriteTask(const T &task, TTaskGroup *group, TTaskGroup *parent, unsigned int coremask, unsigned int affinity,
                                          ETaskPriority priority, const char *name, unsigned int flags) {
     CThreadData<CRingBuffer, 0> ringbuffer;
-    volatile long *barrier = ringbuffer->AttemptBarrier(0);
+    volatile RAD_LONG *barrier = ringbuffer->AttemptBarrier(0);
     if (!barrier)
         return CTaskTarget<T>();
     STaskParams<T> *params = ringbuffer->AttemptAlloc<STaskParams<T> >(STaskParamsSize<T>::value, kTaskParamsAlign, 0);
@@ -97,11 +97,11 @@ namespace NRadEngine {
 template <class T>
 void SProcessArrayTask<T>::Main() {
     if (this->span < 2) {
-        for (long i = CSysThread::AtomicIncrementVariable32(this->index); i < this->count; i = CSysThread::AtomicIncrementVariable32(this->index))
+        for (RAD_LONG i = CSysThread::AtomicIncrementVariable32(this->index); i < this->count; i = CSysThread::AtomicIncrementVariable32(this->index))
             this->task.Main(i);
     } else {
-        for (long i = CSysThread::AtomicAddVariable32(this->index, this->span); i < this->count; i = CSysThread::AtomicAddVariable32(this->index, this->span)) {
-            long end = i + this->span;
+        for (RAD_LONG i = CSysThread::AtomicAddVariable32(this->index, this->span); i < this->count; i = CSysThread::AtomicAddVariable32(this->index, this->span)) {
+            RAD_LONG end = i + this->span;
             if (end > this->count) {
                 do {
                     this->task.Main(i);
@@ -130,8 +130,8 @@ void CTaskScheduler::Map(const T &task, unsigned int count, unsigned int span, c
     if (!count)
         return;
     TTaskGroup group(0);
-    volatile long index = 0;
-    SProcessArrayTask<T> arrtask = { task, &index, (long)span, (long)count };
+    volatile RAD_LONG index = 0;
+    SProcessArrayTask<T> arrtask = { task, &index, (RAD_LONG)span, (RAD_LONG)count };
     unsigned __int64 taskcount = UsedKernels();
     unsigned __int64 maxtasks = taskcount;
     if (maxtasks > (count + span - 1) / span)
@@ -145,11 +145,11 @@ void CTaskScheduler::Map(const T &task, unsigned int count, unsigned int span, c
 }
 namespace NRadEngine {
 template <class T>
-void CTaskScheduler::MapAsync(const T &task, TTaskGroup *group, volatile long *index, unsigned int count, unsigned int span, const char *pname, unsigned int pcolor) {
+void CTaskScheduler::MapAsync(const T &task, TTaskGroup *group, volatile RAD_LONG *index, unsigned int count, unsigned int span, const char *pname, unsigned int pcolor) {
     if (!count)
         return;
     *index = 0;
-    SProcessArrayTask<T> arrtask = { task, index, (long)span, (long)count };
+    SProcessArrayTask<T> arrtask = { task, index, (RAD_LONG)span, (RAD_LONG)count };
     unsigned __int64 taskcount = UsedKernels();
     unsigned __int64 maxtasks = taskcount;
     if (maxtasks > (count + span - 1) / span)

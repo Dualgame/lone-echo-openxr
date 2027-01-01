@@ -1,4 +1,7 @@
 #include <stddef.h>
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "numerics/c3vector.h"
 #include "numerics/cgeomath.h"
 #include "physics/cphbody.h"
@@ -499,15 +502,26 @@ void CPhSphereCollCand::InitializeTriangles()
     flags.Set(2);
     for (unsigned __int64 i = t0; i < tc; ++i) {
         const SPhTriTaggedDOP &tagged = against.body->ttridops[i];
-        volatile long &lock = against.body->ttridoplocks[i];
+        volatile RAD_LONG &lock = against.body->ttridoplocks[i];
         if (!against.body->HasTriDOP(i, zone.broad->ftag)) {
+#ifdef LEQ_ANDROID
+            for (unsigned int tries = 0; !CSysThread::AtomicUpdateVariable32(&lock, 0, 1);)
+                ::NLeq::WaitABit(tries);  // the thread that holds it may have lost its core
+#else
             while (!CSysThread::AtomicUpdateVariable32(&lock, 0, 1)) {
             }
+#endif
             against.body->ComputeTriDOP(i, zone.broad->ftag);
             lock = 0;
         } else {
+#ifdef LEQ_ANDROID
+            __atomic_thread_fence(__ATOMIC_ACQUIRE);  // the tag was read first: without this an arm64 core may use an older value of the lock
+            for (unsigned int tries = 0; lock;)
+                ::NLeq::WaitABit(tries);
+#else
             while (lock) {
             }
+#endif
         }
         if (owner->dop.Intersects(tagged.dop))
             tris.Grow((unsigned short)i);

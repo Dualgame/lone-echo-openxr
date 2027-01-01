@@ -12,14 +12,14 @@ public:
     virtual const char *Msg() const;
     CErrMsg();
     CErrMsg(const char *file_, unsigned int line_, CSymbol64 errcode, const char *msg, ...);
-    CErrMsg(const char *file_, unsigned int line_, CSymbol64 errcode, const char *msg, char *args);
+    CErrMsg(const char *file_, unsigned int line_, CSymbol64 errcode, const char *msg, va_list args);
     CErrMsg(const char *, unsigned int, int, CSymbol64, const char *, ...);
     CErrMsg(const char *, unsigned int, int, CSymbol64, const char *, char *);
     virtual int Serialize(CSerializer &);
     CFixedStringT<2048> &Message();
     const CFixedStringT<2048> &Message() const;
     void SetMessage(const char *, ...);
-    void SetMessageV(const char *msg, char *args);
+    void SetMessageV(const char *msg, va_list args);
     virtual void WriteError() const;
     virtual void UploadError() const;
     static int CreateAndAddError(const char *file, unsigned int line, CSymbol64 errcode, const char *desc, ...);

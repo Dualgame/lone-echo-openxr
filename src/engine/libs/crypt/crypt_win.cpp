@@ -35,8 +35,8 @@ int RSAImportPublicKey(TEphemeralKey &key, const void *keydata, unsigned __int64
 namespace NRadEngine {
 namespace NRadCrypt {
 int RSAEncrypt(TEphemeralKey key, const void *in, unsigned __int64 inlen, void *out, unsigned __int64 &outlen) {
-    unsigned long resultlen;
-    const long status = BCryptEncrypt((BCRYPT_KEY_HANDLE)key.value, (PUCHAR)in, (ULONG)inlen, 0, 0, 0, (PUCHAR)out, (ULONG)outlen, &resultlen, BCRYPT_PAD_PKCS1);
+    unsigned RAD_LONG resultlen;
+    const RAD_LONG status = BCryptEncrypt((BCRYPT_KEY_HANDLE)key.value, (PUCHAR)in, (ULONG)inlen, 0, 0, 0, (PUCHAR)out, (ULONG)outlen, &resultlen, BCRYPT_PAD_PKCS1);
     if (status)
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win.cpp", RAD_BUILD_LINE(304, 306), RAD_SYM("RAD:CODE ERROR"), "BCryptEncrypt failed: 0x%08X", status);
     outlen = resultlen;

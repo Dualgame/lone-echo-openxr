@@ -13,7 +13,7 @@ public:
     template <class T> struct SEventTable {
         ::NRadEngine::CMutex mutex;
         ::NRadEngine::CLockFreeQueue<::NRadEngine::CRingItem<T> *> queue;
-        void (::NRadEngine::CPhEventDB::*store)(T &);
+        TMethod<void (::NRadEngine::CPhEventDB::*)(T &)> store;
         SEventTable(void (::NRadEngine::CPhEventDB::*)(T &));
         void Destruct_();
         SEventTable & operator=(const SEventTable &);

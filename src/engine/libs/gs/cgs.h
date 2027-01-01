@@ -87,6 +87,22 @@ public:
     static unsigned __int64 AdapterCount();
     static const ::NRadEngine::CFixedStringT<128> & GetAdapterName(unsigned __int64);
     static unsigned int GetGPUClockSpeed();
+#ifndef LEQ_ANDROID  // the Vulkan twins (leq_backend.h)
+    static int Initialize_Vk(void *);
+    static int Shutdown_Vk();
+    static void InitializeComputeContext_Vk(::NRadEngine::CGSComputeContext &, unsigned __int64, const char *, ::NRadEngine::SGThreadContext *, unsigned int);
+    static void ShutdownComputeContext_Vk(::NRadEngine::CGSComputeContext &);
+    static void PushMarker_Vk(::NRadEngine::SGThreadContext &, const char *);
+    static void PushMarker_Vk(::NRadEngine::CGSComputeContext &, const char *);
+    static void PopMarker_Vk(::NRadEngine::SGThreadContext &);
+    static void PopMarker_Vk(::NRadEngine::CGSComputeContext &);
+    static void BeginFrame_Vk();
+    static void EndFrame_Vk(::NRadEngine::SGThreadContext * *, unsigned __int64, ::NRadEngine::CGSComputeContext * *, ::NRadEngine::CGS::EComputePipe *, unsigned __int64, ::NRadEngine::SGDisplay *);
+    static unsigned __int64 FrameTimeBeforeSync_Vk();
+    static void FlushGPU_Vk();
+    static void GpuYield_Vk();
+    static unsigned int DisplayIndexFromRectangle_Vk(const ::NRadEngine::CQuad &);
+#endif
 };
 }
 static_assert(sizeof(::NRadEngine::CGS) == 1, "sizeof NRadEngine::CGS");
@@ -111,10 +127,17 @@ static_assert(sizeof(::NRadEngine::SGComputeMarker) == 8, "sizeof NRadEngine::SG
 namespace NRadEngine { extern const unsigned __int64 kBoneCacheMemory; }
 
 namespace NRadEngine {
+#ifdef LEQ_ANDROID  // the profiler of the port
+inline SGMarker::SGMarker(SGThreadContext &context, const char *name) : ctxt(context) { if (::NLeq::Prof()) CGS::PushMarker(context, name); }
+inline SGMarker::~SGMarker() { if (::NLeq::Prof()) CGS::PopMarker(ctxt); }
+inline SGComputeMarker::SGComputeMarker(CGSComputeContext &context, const char *name) : ctxt(context) { if (::NLeq::Prof()) CGS::PushMarker(context, name); }
+inline SGComputeMarker::~SGComputeMarker() { if (::NLeq::Prof()) CGS::PopMarker(ctxt); }
+#else
 inline SGMarker::SGMarker(SGThreadContext &context, const char *) : ctxt(context) {}
 inline SGMarker::~SGMarker() {}
 inline SGComputeMarker::SGComputeMarker(CGSComputeContext &context, const char *) : ctxt(context) {}
 inline SGComputeMarker::~SGComputeMarker() {}
+#endif
 }
 
 inline unsigned __int64 NRadEngine::CGS::CurrentFrame() { return currframe; }

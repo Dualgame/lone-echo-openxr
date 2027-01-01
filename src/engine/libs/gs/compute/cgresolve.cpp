@@ -1,3 +1,7 @@
+#ifdef LEQ_ANDROID
+#include "leq_test.h"
+#include "leq_warp.h"
+#endif
 #include "engine/libs/numerics/c2vector.h"
 #include <stddef.h>
 namespace NRadEngine {
@@ -150,6 +154,29 @@ void CGResolve::Resolve(SGThreadContext &context, const SGTextureData &src, cons
         CGRawInterface::Draw(context, 3);
     }
 
+#ifdef LEQ_ANDROID
+    // Match the unmasked strips in the prepass. The 1x shader without history loads only SV_Position.
+    const unsigned rim = viewportidx == 0 && CGRenderConfig::VREnabled() && numsamples == eEQAASamples1x
+        ? ::NLeq::RimWidth(w, h) : 0;
+    if (rim && (multires || enabletemporal)) {
+        constants.enabletemporalaa = 0;
+        resolvecb.MapAndSetData(constants);
+        resolvecb.ConstantBufferBind(context, 0x10);
+        CGRawInterface::SetDepthStencilState(context, 0);
+        CGRawInterface::SetVertexShader(context, fullscreentrivs.Shader());
+        CGRawInterface::SetPixelShader(context, shader->Shader());
+        auto strip = [&](unsigned x, unsigned y, unsigned width, unsigned height) {
+            CGRawInterface::SetScissor(context, x, y, width, height);
+            CGRawInterface::Draw(context, 3);
+        };
+        strip(0, 0, w, rim);
+        strip(0, h - rim, w, rim);
+        strip(0, rim, rim, h - 2 * rim);
+        strip(w / 2 - rim, rim, 2 * rim, h - 2 * rim);
+        strip(w - rim, rim, rim, h - 2 * rim);
+        CGRawInterface::SetScissor(context, 0, 0, w, h);
+    }
+#endif
     CGRawInterface::EndRenderTarget(context, dstrt);
     CGDrawDataBase::ResetCachedState();
     CGRawInterface::UnbindIAResources(context);
@@ -158,6 +185,10 @@ void CGResolve::Resolve(SGThreadContext &context, const SGTextureData &src, cons
     context.InvalidateCachedState();
     CGRawInterface::UnbindPSInputs(context, 6);
     CGRawInterface::UnbindRenderTargets(context, 1);
+#ifdef LEQ_ANDROID
+    if (viewportidx == 0 && CGRenderConfig::VREnabled())
+        ::NLeq::WarpDraw(context.data, velocitymap->Texture().data, depthmap->Texture().data, w, h);
+#endif
 }
 }
 
@@ -299,11 +330,16 @@ void CGResolve::Render(const CGRenderer &renderer, SGThreadContext &context, CGS
     CGlobal<CGRenderTargetManager> rtmgr(nullptr);
     C2iVector vpsize = CGRenderConfig::ViewportSize(viewportidx, rtmgr->DisplaySize());
     const unsigned __int64 currfame = CGS::CurrentFrame();
-    if (currfame == 0 || prevvpframes[viewportidx] != currfame - 1)
+    const bool continuous = currfame != 0 && prevvpframes[viewportidx] == currfame - 1;
+    if (!continuous)
         prevvpsizes[viewportidx] = vpsize;
 
     if (CGRenderConfig::EnableCustomResolve()) {
         unsigned int enabletemporal = !renderer.AnyCameraCut(0xfffffffd) && CGRenderConfig::EnableTemporalAA();
+#ifdef LEQ_ANDROID
+        if (::NLeq::gHistory && !continuous)
+            enabletemporal = 0;
+#endif
         RAD_ASSERT(viewportidx <= (sizeof(prevframemaps) / sizeof(prevframemaps[0])));
         const CGRenderTexture *prevframemap = prevframemaps[viewportidx];
         RAD_ASSERT(prevframemap != nullptr);
@@ -311,14 +347,27 @@ void CGResolve::Render(const CGRenderer &renderer, SGThreadContext &context, CGS
                 resolvemap->RenderTarget(), enabletemporal, prevframemap->Texture(), renderer.GetViewUniforms(viewportidx), vpsize,
                 prevvpsizes[viewportidx], viewportidx);
         if (CGRenderConfig::EnableTemporalAA())
+#ifdef LEQ_ANDROID
+            ::NLeq::CopyDrawn(context.data, prevframemap->TextureData().texture.data, resolvemap->TextureData().texture.data, vpsize.x, vpsize.y);
+#else
             CGRawInterface::CopyTexture(context, prevframemap->TextureData(), resolvemap->TextureData(), 1);
+#endif
     } else if (CGRenderConfig::MSAAEnabled()) {
         CGRawInterface::ResolveRenderTarget(context, mainpassmap->RenderTarget(), resolvemap->RenderTarget(), mainpassmap->Format(), 1, 1);
     } else {
+#ifdef LEQ_ANDROID
+        ::NLeq::CopyDrawn(context.data, resolvemap->TextureData().texture.data, mainpassmap->TextureData().texture.data, vpsize.x, vpsize.y);
+#else
         CGRawInterface::CopyTexture(context, resolvemap->TextureData(), mainpassmap->TextureData(), 1);
+#endif
     }
 
     prevvpsizes[viewportidx] = vpsize;
     prevvpframes[viewportidx] = currfame;
+#ifdef LEQ_ANDROID
+    // A frame without the copy is not a history frame, even if its size is unchanged.
+    if (::NLeq::gHistory && !(CGRenderConfig::EnableCustomResolve() && CGRenderConfig::EnableTemporalAA()))
+        prevvpframes[viewportidx] = ~0ull;
+#endif
 }
 }

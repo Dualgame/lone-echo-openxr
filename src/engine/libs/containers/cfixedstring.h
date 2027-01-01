@@ -218,7 +218,7 @@ public:
         }
         return result;
     }
-    unsigned __int64 VSPrintF(const char *format, char *args);
+    unsigned __int64 VSPrintF(const char *format, va_list args);
     template <class I> int Inspect(I &inspector);
     const char *Ascii() const { return data; }
     char *Ascii() { return data; }
@@ -295,7 +295,7 @@ template <unsigned __int64 N> CFixedStringT<N> operator+(const CFixedStringT<N> 
         newstr.Append(rhs);
     return CFixedStringT<N>(newstr);
 }
-template <unsigned __int64 N> unsigned __int64 CFixedStringT<N>::VSPrintF(const char *format, char *args) {
+template <unsigned __int64 N> unsigned __int64 CFixedStringT<N>::VSPrintF(const char *format, va_list args) {
     RAD_ASSERT(format != 0);
     unsigned __int64 res = CSysString::VSNPrintF(data, N, format, args);
     FillPaddingWithZeros();

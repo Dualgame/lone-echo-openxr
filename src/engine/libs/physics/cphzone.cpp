@@ -1,5 +1,13 @@
+#ifdef LEQ_ANDROID
+#include <algorithm>
+#include <vector>
+#endif
+
 #ifndef RAD_ASSERT_MSG
 #define RAD_ASSERT_MSG(cond, msg) ((void)0)
+#endif
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
 #endif
 #include "engine/libs/physics/cphzone.h"
 #include "engine/libs/events/ceventdb.h"
@@ -1514,12 +1522,12 @@ inline void SPhPinTask::Main(unsigned int i) {
 namespace NRadEngine {
 void CPhZone::ExternalConstraints(float inviter)
 {
-    volatile long skelindex = 0;
+    volatile RAD_LONG skelindex = 0;
     CSimpleTable<CPhSkeleton *> skeletons_;
     SPhExtSkeletonTask skeltask = { this, &skeletons_, inviter, 0 };
     skeltask.SetupProcessing();
     PhMapAsync(skeltask, &intgroup, &skelindex, skeletons_.Used(), 1, "ph|zone|skeleton");
-    volatile long pinindex = 0;
+    volatile RAD_LONG pinindex = 0;
     SPhPinTask pintask = { this, inviter };
     PhMapAsync(pintask, &intgroup, &pinindex, pins.Used(), 1, "ph|zone|pinconstr");
     CThreadData<CTaskKernel, 0> kernel;
@@ -1542,12 +1550,12 @@ inline void SPhBodyCompoundTask::Main(unsigned int i) {
 namespace NRadEngine {
 void CPhZone::FullInternalConstraints(float inviter)
 {
-    volatile long skelindex = 0;
+    volatile RAD_LONG skelindex = 0;
     CSimpleTable<CPhSkeleton *> skeletons_;
     SPhExtSkeletonTask skeltask = { this, &skeletons_, inviter, 1 };
     skeltask.SetupProcessing();
     PhMapAsync(skeltask, &intgroup, &skelindex, skeletons_.Used(), 1, "ph|zone|skeleton");
-    volatile long bodindex = 0;
+    volatile RAD_LONG bodindex = 0;
     const CSimpleTable<CPhId> &bidx = InSoftEffectSolver() ? effs : actv;
     SPhBodyInternalTask task = { this, &bidx, inviter };
     PhMapAsync(task, &intgroup, &bodindex, bidx.Used(), 1, "ph|zone|internfull");
@@ -1718,7 +1726,7 @@ namespace NRadEngine {
 void CPhZone::SphereEffectCollisions()
 {
     pages0.Reset(0x1000);
-    volatile long index[65];
+    volatile RAD_LONG index[65];
     for (unsigned __int64 i = 0; i < gspasscount; ++i) {
         if (i == 64) {
             CPhPagedTableAccess<CPhSphereCollCand> access(sphcands[i]);
@@ -2014,6 +2022,14 @@ void CPhZone::GenerateIndependentSet()
         return;
     NextRTag();
     for (unsigned __int64 i = 0; i < used; ++i) {
+#ifdef LEQ_ANDROID
+        if (i + 8 < used) {  // the records of a pair are 500 bytes and lie anywhere: most of the time of this loop was waiting for memory
+            const unsigned int ahead = ccref_[i + 8];
+            const char *r = ahead & 0x80000000 ? (const char *)&narrow->ceprm[ahead & 0x7fffffff] : (const char *)&narrow->cpprm[ahead];
+            __builtin_prefetch(r);
+            __builtin_prefetch(r + 64);
+        }
+#endif
         const float toc = cctoc_[i];
         if (toc == HUGE_VALF) {
             ccref_[i] = 0xffffffff;
@@ -2462,11 +2478,66 @@ inline void CPhZone::RestoreTimeRatio(float ratio)
     timeratio = ratio;
     timeratio_ = 1.0f / ratio;
 }
+#ifdef LEQ_ANDROID
+}
+namespace NLeq { int gRestJump = 1; }  // test command "set restjump": 0 off, 2 only log
+namespace NRadEngine {
+// An animation that starts puts the bodies of its skeleton from their place of rest into its first pose, in one step. The physics takes that for a flight and works
+// out all that is on the way: at the opening of the pod 1.5 m in 28 ms, 20000 pairs of corners and edges in place of 1500, 60 ms. Such a body is marked as one that
+// a script teleports. Called when the joints have moved the bodies and before the search for collisions. Only bodies without a simulation of their own that stood still: not hands, not things that fly
+void CPhZone::ReportBroken(const char *when) {  // a body with coordinates that are no numbers never comes back: say once which and when
+    static std::vector<unsigned> known;
+    for (unsigned __int64 i = 0; i < bodies.Used() && known.size() < 32; ++i) {
+        CPhBody &b = bodies[i];
+        if (b.Asleep() || !b.particles.Used())
+            continue;
+        const C3Vector sum = b.particles[0].p + b.particles[b.particles.Used() - 1].p + b.comp;
+        if (sum.x + sum.y + sum.z == sum.x + sum.y + sum.z || std::find(known.begin(), known.end(), (unsigned)i) != known.end())
+            continue;
+        known.push_back((unsigned)i);
+        const CSymbol64 name = b.Name();
+        ::NLeq::Log("physics: body %llx (%u, %u corners) is broken %s, step %llu, corner now %f %f %f, before %f %f %f, turn %f %f %f %f, mass %f, step %f s", *(const unsigned long long *)&name, (unsigned)i,
+                    (unsigned)b.particles.Used(), when, (unsigned long long)iter_, b.particles[0].p.x, b.particles[0].p.y, b.particles[0].p.z, b.particleqs[0].q.x, b.particleqs[0].q.y,
+                    b.particleqs[0].q.z, b.orient.x, b.orient.y, b.orient.z, b.orient.w, b.data.mass, elapseds);
+    }
+}
+void CPhZone::WarpJumpsFromRest() {
+    for (unsigned __int64 i = 0; ::NLeq::gRestJump && i < bodies.Used(); ++i) {
+        CPhBody &b = bodies[i];
+        if (b.Asleep() || b.Warped() || !b.DynamicMode() || b.Integrates())
+            continue;
+        float way = 0, before = 0;
+        for (unsigned __int64 k = 0; k < b.particles.Used(); ++k) {
+            way = CMath::Max(way, (b.particles[k].p - b.particleqs[k].q).SquaredMag());
+            before = CMath::Max(before, b.prevvelvects[k].SquaredMag());
+        }
+        if (way < 0.6f * 0.6f)
+            continue;
+        way = CMath::Sqrt(way);
+        before = CMath::Sqrt(before) * elapseds;
+        const bool rest = before * 4 < way && way > 15.0f * elapseds;
+        static int lines;
+        if (lines < 200 && ++lines) {
+            const CSymbol64 name = b.Name();
+            ::NLeq::Log("physics: body %llx (%u, %u corners, integrates %u) %s, %.2f m in this step, %.2f m in the last, was at %.1f %.1f %.1f", *(const unsigned long long *)&name, (unsigned)i,
+                        (unsigned)b.particles.Used(), b.Integrates(), rest ? "jumps from rest" : "is fast", way, before, b.comq.x, b.comq.y, b.comq.z);
+        }
+        if (!rest || ::NLeq::gRestJump == 2)
+            continue;
+        b.UpdateCachedMassProperties(0, 1, 0);
+        const C3Vector com = b.comp;
+        b.SetWarped(1, &com);
+    }
+}
+#endif
 void CPhZone::Solver()
 {
     SPhCustomConstraintEventRecord().Send(SPhCustomConstraintEventRecord::eBeforeSolver, Id(), 0.0f);
     SetInFullSolver();
     itercount_ = siter;
+#ifdef LEQ_ANDROID
+    ReportBroken("before the solver");
+#endif
     const unsigned int rigid = !RigidCollisionsDisabled();
     const float inviter = 1.0f / itercount_;
     fdata[0].status = 0;
@@ -2481,7 +2552,19 @@ void CPhZone::Solver()
             DiscoverConstraints(1, 1);
         }
         InternalExternalConstraints(inviter);
+#ifdef LEQ_ANDROID
+        if (::NLeq::gRestJump == 2)
+            ReportBroken("by the joints");
+#endif
+#ifdef LEQ_ANDROID
+        if (iter_ == 0)
+            WarpJumpsFromRest();
+#endif
         CollisionIterations(initer, eNormal, rigid, 1);
+#ifdef LEQ_ANDROID
+        if (::NLeq::gRestJump == 2)
+            ReportBroken("by the collisions");
+#endif
     }
     ExcludeWeakBodies();
     RestrictSweptBounds(1);
@@ -2502,6 +2585,22 @@ void CPhZone::Solver()
         }
     }
     RestoreTimeRatio(ratio);
+#ifdef LEQ_ANDROID
+    if (narrow->colls.Used() + narrow->eclls.Used() > 6000) {  // usual are 500 to 2500: such a frame is a spike, say who it was
+        float most = 0;
+        unsigned __int64 who = 0;
+        for (unsigned __int64 i = 0; i < bodies.Used(); ++i)
+            for (unsigned __int64 k = 0; k < bodies[i].particles.Used() && !bodies[i].Asleep(); ++k) {
+                const float way = (bodies[i].particles[k].p - bodies[i].particleqs[k].q).SquaredMag();
+                if (way > most)
+                    most = way, who = i;
+            }
+        const CSymbol64 name = bodies[who].Name();
+        const C3Vector at = bodies[who].comq;
+        ::NLeq::Log("physics: %u pairs of corners and %u of edges; the fastest body is %llx, %.2f m in this step, at %.1f %.1f %.1f, warped %u", (unsigned)narrow->colls.Used(),
+                    (unsigned)narrow->eclls.Used(), *(const unsigned long long *)&name, CMath::Sqrt(most), at.x, at.y, at.z, bodies[who].Warped());
+    }
+#endif
     if (!opts1.nocoscache)
         narrow->SaveCache();
 }

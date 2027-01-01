@@ -146,6 +146,12 @@ template <> inline void CFreeListT<unsigned short>::Reset() {
     maxcount = 0; used = 0;
 }
 
+#if defined(LEQ_ANDROID) || defined(LEQ_BOTH)
+void leqGameTick(::NRadEngine::NRadGame::CR14Game &);
+#endif
+#ifdef LEQ_BOTH
+#include "engine/libs/gs/leq_backend.h"
+#endif
 namespace NRadEngine { namespace NRadGame {
 static const CSymbol64 kSPGlobalGameSpaceName = RAD_SYM("r14_glb_global");
 static const CSymbol64 kMPGlobalGameSpaceName = RAD_SYM("r14_glb_global_mp");
@@ -361,6 +367,9 @@ int CR14Game::ConfigureEngine(CEngineConfig &config) {
     config.flags.SetTo(0x2000, flags.True(0x40000000000000LL));
     config.flags.SetTo(0x1000, flags.True(0x8000000000LL));
     LoadSettings(MultiplayerApp());
+#ifdef LEQ_BOTH
+    gLeqVulkan = NLeq::ChooseVulkan(gfxsettings.renderer == 1);  // before anything of gs/ or vr/ runs
+#endif
     if (flags.True(0x1000000000LL) && msaamode != gfxsettings.msaa) {
         gfxsettings.qualitylevel = (EGfxQualityLevel)0;
         gfxsettings.msaa = msaamode;
@@ -420,6 +429,9 @@ int CR14Game::ConfigureEngine(CEngineConfig &config) {
 
 namespace NRadEngine { namespace NRadGame {
 int CR14Game::InitEngine() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("init engine");
+#endif
     CArchive::IgnoreAssetType(RAD_SYM("CGameSceneResourceWin7"));
     CArchive::IgnoreAssetType(RAD_SYM("CRadSourceResourceWin7"));
     CPhysicsNode::SetInitialZoneGridSize(1.5f);
@@ -1018,6 +1030,14 @@ void CR14Game::BuildCmdLineSyntaxDefinitions(CMainArgSyntax &syntax) const {
     CncaGame::BuildCmdLineSyntaxDefinitions(syntax);
     syntax.AddArgSyntax("-novr", 0, 0, 0);
     syntax.AddArgHelpString("-novr", "Disable VR mode");
+#ifdef LEQ_BOTH
+    syntax.AddArgSyntax("-vulkan", 0, 0, 0);  // read by leq_main_win.cpp
+    syntax.AddArgHelpString("-vulkan", "Render with Vulkan, whatever the settings say");
+    syntax.AddArgSyntax("-d3d11", 0, 0, 0);
+    syntax.AddArgHelpString("-d3d11", "Render with Direct3D 11, whatever the settings say");
+    syntax.AddArgSyntax("-xrnull", 0, 0, 0);  // read by leq_ovr.cpp
+    syntax.AddArgHelpString("-xrnull", "OpenXR runtime without a headset, for tests");
+#endif
     syntax.AddArgSyntax("-nomsaa", 0, 0, 0);
     syntax.AddArgHelpString("-nomsaa", "Disable MSAA");
     syntax.AddArgSyntax("-vrscale", 1, 1, 0);
@@ -1074,6 +1094,9 @@ void CR14Game::BuildCmdLineSyntaxDefinitions(CMainArgSyntax &syntax) const {
 
 namespace NRadEngine { namespace NRadGame {
 int CR14Game::Initialize() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("game initialize");
+#endif
     disableresetcnt = 0;
     CGlobal<CR14Game>::SelectInstance(this);
     if (MultiplayerApp())
@@ -1125,6 +1148,9 @@ int CR14Game::Shutdown() {
 
 namespace NRadEngine { namespace NRadGame {
 void CR14Game::UpdateSaveLoad() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("save slots");
+#endif
     if (RefreshingSaveSlots()) {
         if (saveloadtaskgroup) {
             CTaskScheduler &scheduler = CThreadData<CTaskKernel, 0>::Instance_().Scheduler();
@@ -1166,6 +1192,9 @@ void CR14Game::UpdateSaveLoad() {
 namespace NRadEngine { namespace NRadGame {
 void CR14Game::UpdateGame(unsigned __int64 type) {
     if (type == 1) {
+#if defined(LEQ_ANDROID) || defined(LEQ_BOTH)
+        leqGameTick(*this);  // port/src/leq_game.cpp: test commands
+#endif
         input.Refresh(GlobalClock()->RealTimeDeltaUs());
         CncaGameSpace *menugs = sysgamespaces[1];
         pausetimer = CMath::Clamp(pausetimer - GlobalClock()->TimeDelta(), 0.0f, FLT_MAX);
@@ -1322,6 +1351,9 @@ void CR14Game::ExclusiveUpdateCenterWorldSpace() {
 namespace NRadEngine {
 namespace NRadGame {
 void CR14Game::Render() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("game render");
+#endif
     cuttingrenderer.Update(clock->TimeDelta());
     CncaGame::Render();
 }
@@ -1638,6 +1670,9 @@ CR14Game::CR14Game(const CMainArgs &args)
 
 namespace NRadEngine { namespace NRadGame {
 void CR14Game::UpdateClock() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("clock and tracking");
+#endif
     if (flags.False(0x40000000000000LL)) {
         CVR::UpdateTracking();
         clock->SetFixedTimeStep(1, (__int64)(CVR::DeltaTime() * 1000000.0), 0);
@@ -1650,6 +1685,10 @@ void CR14Game::UpdateClock() {
 
 namespace NRadEngine { namespace NRadGame {
 void CR14Game::Update(unsigned __int64 updateidx) {
+#ifdef LEQ_ANDROID
+    static const char *const kUpdates[] = {"update before", "update", "update after"};
+    LEQ_ZONE_NAMED(kUpdates[updateidx < 2 ? updateidx : 2]);
+#endif
     if (updateidx == 0) {
         if (ovrprovider)
             CNSProvider::Update(ovrprovider);
@@ -1809,6 +1848,9 @@ namespace NRadEngine { namespace NRadGame {
 void CR14Game::WaitOnLevelLoads(unsigned int waitoninactive) {
     if (flags.True(0x200000000000LL))
         return;
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("start of level loads");
+#endif
     CLevelLoadSet levels;
     inactivegameplaylevelnames.RemoveAll();
     activegameplaylevelnames.RemoveAll();
@@ -1916,6 +1958,9 @@ void CR14Game::RequestUnpause() {
 namespace NRadEngine {
 namespace NRadGame {
 void CR14Game::NewGame() {
+#ifdef LEQ_ANDROID
+    ::NLeq::ProfMark("new game");
+#endif
     startduration = 0;
     beginsessionts = (unsigned __int64)CGlobal<CClock>::Instance()->TotalTimeSeconds();
     BeginSetNewSaveSlot();
@@ -2245,6 +2290,10 @@ unsigned int CR14Game::SettingValue(CSymbol64 category, CSymbol64 name, unsigned
             value = gfxsettings.temporalaa;
             return 1;
         }
+        if (name == RAD_SYM("renderer")) {
+            value = gfxsettings.renderer;
+            return 1;
+        }
         if (name == RAD_SYM("lightinglevel")) {
             value = gfxsettings.quality.lights;
             return 1;
@@ -2450,6 +2499,8 @@ unsigned int CR14Game::ApplySettingValue(CSymbol64 category, CSymbol64 name, uns
         } else if (name == RAD_SYM("temporalaa")) {
             gfxsettings.temporalaa = value;
             ApplyRuntimeGfxSettings(gfxsettings);
+        } else if (name == RAD_SYM("renderer")) {
+            gfxsettings.renderer = value;  // read at the next start
         } else if (name == RAD_SYM("lightinglevel")) {
             gfxsettings.quality.lights = (EGfxLightQualityLevel)value;
             ApplyRuntimeGfxSettings(gfxsettings);

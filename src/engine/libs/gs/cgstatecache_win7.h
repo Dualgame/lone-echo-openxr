@@ -67,6 +67,24 @@ public:
     void ReleaseDomainShader(unsigned int, ::NRadEngine::SGDomainShader &);
     void ReleaseGeometryShader(unsigned int, ::NRadEngine::SGGeometryShader &);
     void ReleasePixelShader(unsigned int, ::NRadEngine::SGPixelShader &);
+#ifndef LEQ_ANDROID  // the Vulkan twins (leq_backend.h)
+    void Initialize_Vk();
+    void Shutdown_Vk();
+    ::ID3D11InputLayout * GetInputLayout_Vk(const ::NRadEngine::CGVertexFormat &, const void *, unsigned int, ::NRadEngine::CSymbol64, unsigned int, unsigned int);
+    ::ID3D11RasterizerState * GetRasterizerState_Vk(const ::NRadEngine::SGRasterizerStateDesc &, unsigned __int64 *);
+    ::ID3D11DepthStencilState * GetDepthStencilState_Vk(const ::NRadEngine::SGDepthStencilStateDesc &, unsigned __int64 *);
+    ::ID3D11SamplerState * GetSamplerState_Vk(const ::NRadEngine::SSamplerData &, unsigned __int64 *);
+    int GetVertexShader_Vk(void *, unsigned __int64, unsigned int, ::NRadEngine::SGVertexShader &, unsigned int &);
+    int GetHullShader_Vk(void *, unsigned __int64, unsigned int, ::NRadEngine::SGHullShader &, unsigned int &);
+    int GetDomainShader_Vk(void *, unsigned __int64, unsigned int, ::NRadEngine::SGDomainShader &, unsigned int &);
+    int GetGeometryShader_Vk(void *, unsigned __int64, unsigned int, ::NRadEngine::SGGeometryShader &, unsigned int &);
+    int GetPixelShader_Vk(void *, unsigned __int64, unsigned int, ::NRadEngine::SGPixelShader &, unsigned int &);
+    void ReleaseVertexShader_Vk(unsigned int, ::NRadEngine::SGVertexShader &);
+    void ReleaseHullShader_Vk(unsigned int, ::NRadEngine::SGHullShader &);
+    void ReleaseDomainShader_Vk(unsigned int, ::NRadEngine::SGDomainShader &);
+    void ReleaseGeometryShader_Vk(unsigned int, ::NRadEngine::SGGeometryShader &);
+    void ReleasePixelShader_Vk(unsigned int, ::NRadEngine::SGPixelShader &);
+#endif
 };
 }
 static_assert(sizeof(::NRadEngine::CGStateCache) == 600, "sizeof NRadEngine::CGStateCache");

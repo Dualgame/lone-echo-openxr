@@ -1,0 +1,22 @@
+# The two converters for the game's data. tools/convert.py configures and builds them.
+cmake_minimum_required(VERSION 3.20)
+project(lone_echo_convert CXX C)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+set(DXBC ${ROOT}/third_party/dxbc-spirv)
+find_package(Threads REQUIRED)
+
+file(GLOB DXBC_FILES CONFIGURE_DEPENDS ${DXBC}/dxbc/*.cpp ${DXBC}/ir/*.cpp ${DXBC}/ir/passes/*.cpp ${DXBC}/spirv/*.cpp ${DXBC}/util/*.cpp)
+add_executable(shaders shaders.cpp ${ROOT}/port/vk/leq_vk_shader.cpp ${ROOT}/port/vk/leq_vk_shaderfile.cpp ${DXBC_FILES})
+target_include_directories(shaders PRIVATE ${ROOT}/port/include ${ROOT}/port/win ${DXBC} ${DXBC}/submodules/spirv_headers/include ${ROOT}/third_party/vulkan)
+target_compile_definitions(shaders PRIVATE DXBC_SPV_ENABLE_SM5 DXBC_SPV_ENABLE_SPIRV NOMINMAX _CRT_SECURE_NO_WARNINGS)
+
+add_executable(questpack questpack.cpp ${ROOT}/src/externals/lz4/lz4.c)
+target_compile_definitions(questpack PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+foreach(t shaders questpack)
+  target_link_libraries(${t} PRIVATE Threads::Threads)
+  if(MSVC)
+    target_compile_options(${t} PRIVATE /bigobj /w /utf-8)
+  endif()
+endforeach()

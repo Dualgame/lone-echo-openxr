@@ -401,7 +401,7 @@ inline const SDialogueScene &CFixedQueue<SDialogueScene, 10>::GetEntry(unsigned 
 
 #include "engine/libs/os/thread/csysthread_win_xb1.h"
 namespace NRadEngine {
-inline void CReadersWriterBuffer<CSet<CSymbol64, CTable> >::CommitWrite() {
+template <> inline void CReadersWriterBuffer<CSet<CSymbol64, CTable> >::CommitWrite() {
     RAD_ASSERT(readptr != writeptr);
     CSet<CSymbol64, CTable> *volatile oldptr = readptr;
     const unsigned int updated = CSysThread::AtomicUpdatePointer((void *volatile *)&readptr, oldptr, writeptr);
@@ -420,7 +420,7 @@ inline SDialogueScene &CFixedQueue<SDialogueScene, 10>::GetEntry(unsigned int i)
 #include "engine/libs/io/cmemstream.h"
 #include "engine/libs/os/thread/csysthread_win_xb1.h"
 namespace NRadEngine {
-inline void CReadersWriterBuffer<CSet<CSymbol64, CTable> >::CopyBackToReadBuffer() {
+template <> inline void CReadersWriterBuffer<CSet<CSymbol64, CTable> >::CopyBackToReadBuffer() {
     RAD_ASSERT(readptr == writeptr);
     stream.SetReadWriteMemory(readbuff.GetString(), readbuff.Size());
     CBinaryStreamInspectorWrite<1> writeserializer(stream);

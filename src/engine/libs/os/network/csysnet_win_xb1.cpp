@@ -92,7 +92,7 @@ unsigned __int64 CSysNet::OpenSocket(unsigned __int64 sendbufsize)
 unsigned int CSysNet::BindSocket(unsigned __int64 socket, unsigned short &port, unsigned __int64 recvbufsize)
 {
     const unsigned __int64 s = socket;
-    unsigned long nonblocking = 1;
+    unsigned RAD_LONG nonblocking = 1;
     ioctlsocket(s, FIONBIO, &nonblocking);
     if (recvbufsize != 0 && recvbufsize != (unsigned __int64)-1) {
         int bsize = (int)recvbufsize;
@@ -225,10 +225,14 @@ int CSysNet::SendTo(unsigned __int64 socket, const SAddress &saddr, const void *
             if (err == WSAECONNABORTED)
                 do { NWriteLog::WriteLog(NWriteLog::eWarning, 0, "'Connection Aborted' unexpected for connectionless UDP"); } while (0);
             connstate = eUnknownError;
+#ifdef LEQ_ANDROID
+            const char *strbuffer = strerror(err);
+#else
             wchar_t buffer[1024] = {};
             FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, err, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), buffer, 1024, nullptr);
             char strbuffer[1024] = {};
             CSysString::FromWideChar(strbuffer, buffer, 1024);
+#endif
             return CErrMsg::CreateAndAddError(RAD_SRC, 397, RAD_SYM("Winsock Error"), MakeTStrPrintF<512>("Winsock Error 0x%08X:\n\t'%s'", err, strbuffer));
         }
         }
@@ -266,10 +270,14 @@ int CSysNet::ReceiveFrom(unsigned __int64 socket, SAddress &saddr, char *data, u
             break;
         default: {
             connstate = eUnknownError;
+#ifdef LEQ_ANDROID
+            const char *strbuffer = strerror(err);
+#else
             wchar_t buffer[1024] = {};
             FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, err, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), buffer, 1024, nullptr);
             char strbuffer[1024] = {};
             CSysString::FromWideChar(strbuffer, buffer, 1024);
+#endif
             return CErrMsg::CreateAndAddError(RAD_SRC, 444, RAD_SYM("Winsock Error"), MakeTStrPrintF<512>("Winsock Error 0x%08X:\n\t'%s'", err, strbuffer));
         }
         }

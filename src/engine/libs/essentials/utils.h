@@ -148,6 +148,9 @@ template <class T> inline T align(T v, T a) {
     RAD_ASSERT(!(a & (a - 1)));
     return v + ((0 - v) & (a - 1));
 }
+#ifdef LEQ_ANDROID
+inline unsigned __int64 align(unsigned __int64 v, unsigned long a) { return align<unsigned __int64>(v, a); }  // sizeof is unsigned long on LP64
+#endif
 
 template <int A> inline unsigned __int64 DeterminePadding(unsigned __int64 size) {
     if (A == 0)
@@ -237,25 +240,25 @@ inline unsigned __int64 HowManyBitsSet(unsigned __int64 v) { return __popcnt64(v
 namespace NRadEngine {
 inline unsigned int LeastSignificantBit(unsigned int v) {
     RAD_ASSERT(v != 0);
-    unsigned long index;
+    unsigned RAD_LONG index;
     _BitScanForward(&index, v);
     return index;
 }
 inline unsigned __int64 LeastSignificantBit(unsigned __int64 v) {
     RAD_ASSERT(v != 0);
-    unsigned long index;
+    unsigned RAD_LONG index;
     _BitScanForward64(&index, v);
     return index;
 }
 inline unsigned int MostSignificantBit(unsigned int v) {
     RAD_ASSERT(v != 0);
-    unsigned long index;
+    unsigned RAD_LONG index;
     _BitScanReverse(&index, v);
     return index;
 }
 inline unsigned __int64 MostSignificantBit(unsigned __int64 v) {
     RAD_ASSERT(v != 0);
-    unsigned long index;
+    unsigned RAD_LONG index;
     _BitScanReverse64(&index, v);
     return index;
 }

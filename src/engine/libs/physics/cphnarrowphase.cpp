@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "engine/libs/physics/cphpagedpool.h"
 #include <stddef.h>
 #include "physics/cphbody.h"
@@ -146,10 +149,15 @@ namespace NRadEngine {
 void SPhNarrowUpdateDOPsTask::UpdateDOPs(CPhBody &body, unsigned short t) {
     const SPhGeoFull &geof = body.Geo().Full();
     const CPhTriangle &tri = geof.triangles[t];
-    volatile long *lock = &body.trilocks[t];
+    volatile RAD_LONG *lock = &body.trilocks[t];
     unsigned int ftag = broad->ftag;
+#ifdef LEQ_ANDROID
+    for (unsigned int tries = 0; !CSysThread::AtomicUpdateVariable32(lock, 0, 1);)
+        ::NLeq::WaitABit(tries);  // the thread that holds it may have lost its core
+#else
     while (!CSysThread::AtomicUpdateVariable32(lock, 0, 1)) {
     }
+#endif
     if (geof.partown[tri.p0] == t && !body.HasParDOP(tri.p0, ftag))
         body.ComputeParDOP(tri.p0, ftag);
     if (geof.partown[tri.p1] == t && !body.HasParDOP(tri.p1, ftag))
@@ -271,6 +279,10 @@ void CPhNarrowPhase::GenerateEdgeEdge(unsigned short b0id, unsigned short b1id, 
 
 namespace NRadEngine {
 void SPhNarrowCandidatesTask::Part0Tri1(unsigned short p, unsigned short t) {
+#ifdef LEQ_ANDROID  // the cheap test first: most of these pairs are apart, and the hash is a read somewhere in a megabyte
+    if (!b0->tpardops[p].dop.Intersects(b1->ttridops[t].dop))
+        return;
+#endif
     unsigned int hashk;
     if (narrow->colls.Used()) {
         CPhCtCollision cand(b0id, b1id, p, t);
@@ -301,6 +313,10 @@ void SPhNarrowCandidatesTask::Part0Tri1() {
 
 namespace NRadEngine {
 void SPhNarrowCandidatesTask::Part1Tri0(unsigned short p, unsigned short t) {
+#ifdef LEQ_ANDROID  // the cheap test first: most of these pairs are apart, and the hash is a read somewhere in a megabyte
+    if (!b1->tpardops[p].dop.Intersects(b0->ttridops[t].dop))
+        return;
+#endif
     unsigned int hashk;
     if (narrow->colls.Used()) {
         CPhCtCollision cand(b1id, b0id, p, t);
@@ -331,6 +347,10 @@ void SPhNarrowCandidatesTask::Part1Tri0() {
 
 namespace NRadEngine {
 void SPhNarrowCandidatesTask::EdgeEdge(unsigned short e, unsigned short f) {
+#ifdef LEQ_ANDROID  // the cheap test first: most of these pairs are apart, and the hash is a read somewhere in a megabyte
+    if (!b0->tedgdops[e].dop.Intersects(b1->tedgdops[f].dop))
+        return;
+#endif
     unsigned int hashk;
     if (narrow->eclls.Used()) {
         CPhCtEdgeCollision cand(b0id, b1id, e, f);

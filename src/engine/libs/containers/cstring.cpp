@@ -282,7 +282,7 @@ unsigned __int64 CString::SPrintF(const char *fmt, ...) {
 }
 
 namespace NRadEngine {
-unsigned __int64 CString::VSPrintF(const char *fmt, char *args) {
+unsigned __int64 CString::VSPrintF(const char *fmt, va_list args) {
     const unsigned __int64 required = CSysString::VSCPrintF(fmt, args) + 1;
     if (required > iused)
         Reserve(required - iused);
@@ -346,6 +346,7 @@ void CString::ReplaceAll(char oldc, const CString &news, unsigned int casesensit
     }
 }
 
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 void CString::ReplaceAll(const CString &olds, char newc, unsigned int casesensitive) {
     RAD_ASSERT(flags.False(eReadOnly));
     unsigned __int64 oldlen = olds.Length();
@@ -359,6 +360,7 @@ void CString::ReplaceAll(const CString &olds, char newc, unsigned int casesensit
         start = idx + 1;
     }
 }
+#endif
 }
 
 namespace NRadEngine {

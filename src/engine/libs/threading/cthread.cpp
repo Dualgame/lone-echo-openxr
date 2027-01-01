@@ -4,7 +4,9 @@
 #include "engine/libs/essentials/cplatformservice.h"
 #include "engine/libs/os/csysos.h"
 #include "engine/libs/os/thread/csysthread.h"
+#ifndef LEQ_ANDROID
 #include <windows.h>
+#endif
 #undef CreateMutex
 namespace NRadEngine {
 CThreadLock::CThreadLock() { CSysThread::CreateMutex(mutex); }

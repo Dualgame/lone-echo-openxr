@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "multicore/cdependencyscheduler.h"
 #include "containers/cgraph.h"
 #include "multicore/ctaskscheduler.h"
@@ -95,6 +98,10 @@ void CDependencyScheduler::RunTasks(unsigned int async) {
         RunTask(vertexidx, async);
     }
     unsigned __int64 finishedcounter = 0;
+#ifdef LEQ_ANDROID
+    unsigned __int64 finished = 0;
+    unsigned int tries = 0;
+#endif
     do {
         const unsigned __int64 numrunning = running.LastUsed();
         for (unsigned __int64 runidx = 0; runidx <= numrunning; ++runidx) {
@@ -125,8 +132,18 @@ void CDependencyScheduler::RunTasks(unsigned int async) {
                 break;
             }
         }
+#ifdef LEQ_ANDROID
+        if (async) {
+            if (finishedcounter != finished || taskkernel->ExecuteTask(0))
+                tries = 0;
+            else
+                ::NLeq::WaitABit(tries);
+            finished = finishedcounter;
+        }
+#else
         if (async)
             taskkernel->ExecuteTask(0);
+#endif
     } while (finishedcounter != vertexcount);
     running.FreeTemp(salloc);
     vertexstate.FreeTemp(salloc);

@@ -55,9 +55,11 @@ unsigned __int64 NRadEngine::CSpriteUI::AddQuadPrimitive(::NRadEngine::CSymbol64
 
 #include "engine/libs/font/cfont.h"
 namespace NRadEngine {
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 unsigned __int64 CSpriteUI::AddTextPrimitive(const char *text, const STextSpec &spec, CQuad *quads) {
     CGlobal<CFont> font(0);
     RAD_ASSERT(font.Instance() != 0);
     return font->Print(sprite, text, spec, quads);
 }
+#endif
 }

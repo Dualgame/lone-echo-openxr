@@ -39,8 +39,8 @@ public:
     void Initialize(unsigned __int64, unsigned int);
     void Shutdown();
     void DiscardAll();
-    volatile long *AttemptBarrier(EAllocationResult *);
-    volatile long *Barrier();
+    volatile RAD_LONG *AttemptBarrier(EAllocationResult *);
+    volatile RAD_LONG *Barrier();
     unsigned __int64 SizeAllocatedSince(const void *) const;
     template <class T> T *AttemptAlloc(unsigned __int64 size, unsigned __int64 align, EAllocationResult *result) {
         if (locked)
@@ -62,7 +62,7 @@ static_assert(sizeof(CRingBuffer) == 80, "sizeof CRingBuffer");
 }
 namespace NRadEngine {
 struct SAllocationBarrier {
-    volatile long count;
+    volatile RAD_LONG count;
     unsigned int tag;
     unsigned char pad[48];
     SAllocationBarrier *next;

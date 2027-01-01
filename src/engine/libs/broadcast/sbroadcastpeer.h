@@ -194,13 +194,13 @@ inline SBroadcasterStats::SBroadcasterStats()
     CMemory::Fill(this, 0, sizeof(*this));
 }
 
-inline CPriorityQ<SBroadcastHeapItem, SBroadcastHeapItem>::CPriorityQ(const CMemParmsT<unsigned __int64> &p)
+template <> inline CPriorityQ<SBroadcastHeapItem, SBroadcastHeapItem>::CPriorityQ(const CMemParmsT<unsigned __int64> &p)
     : CTable<SBroadcastHeapItem>(p)
 {
     Grow();
 }
 
-inline CPriorityQ<SMailboxHeapItem, SMailboxHeapItem>::CPriorityQ(const CMemParmsT<unsigned __int64> &p)
+template <> inline CPriorityQ<SMailboxHeapItem, SMailboxHeapItem>::CPriorityQ(const CMemParmsT<unsigned __int64> &p)
     : CTable<SMailboxHeapItem>(p)
 {
     Grow();

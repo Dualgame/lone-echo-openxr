@@ -21,6 +21,7 @@
 #include "engine/libs/gs/cgrasterizerstate.h"
 #include "engine/libs/gs/cgshaderset.h"
 #include "engine/libs/gs/cgdepthstencilstate.h"
+#include "gs/leq_backend.h"
 namespace NRadEngine {
  extern CGSContext gContext;}
 namespace NRadEngine {
@@ -127,6 +128,7 @@ NRadEngine::CGStateCache::~CGStateCache() {}
 
 void NRadEngine::CGStateCache::Initialize()
 {
+    LEQ_TO_VK(Initialize_Vk());
     D3D11_SAMPLER_DESC desc;
     desc.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_MIP_POINT;
     desc.AddressU = D3D11_TEXTURE_ADDRESS_BORDER;
@@ -148,6 +150,7 @@ void NRadEngine::CGStateCache::Initialize()
 namespace NRadEngine {
 void NRadEngine::CGStateCache::Shutdown()
 {
+    LEQ_TO_VK(Shutdown_Vk());
     {
         CSpinLocker l_(lock, 0, 1);
 
@@ -196,7 +199,8 @@ void NRadEngine::CGStateCache::Shutdown()
 }
 
 namespace NRadEngine {
-ID3D11InputLayout *CGStateCache::GetInputLayout(const CGVertexFormat &fmt, const void *vsbytecode, unsigned int bytecodesize, CSymbol64, unsigned int, unsigned int bytecodehash) {
+ID3D11InputLayout *CGStateCache::GetInputLayout(const CGVertexFormat &fmt, const void *vsbytecode, unsigned int bytecodesize, CSymbol64 arg3, unsigned int arg4, unsigned int bytecodehash) {
+    LEQ_TO_VK(GetInputLayout_Vk(fmt, vsbytecode, bytecodesize, arg3, arg4, bytecodehash));
     SInputLayoutKey key;
     key.vfmthash = fmt.FormatID();
     key.bytecodehash = bytecodehash;
@@ -217,6 +221,7 @@ unsigned __int64 MakeRasterizerHash(const SGRasterizerStateDesc &);
 namespace NRadEngine {
 ID3D11RasterizerState *CGStateCache::GetRasterizerState(const SGRasterizerStateDesc &state, unsigned __int64 *rethash)
 {
+    LEQ_TO_VK(GetRasterizerState_Vk(state, rethash));
     const unsigned __int64 hash = MakeRasterizerHash(state);
     unsigned __int64 index = (unsigned __int64)-1;
     unsigned int found = rasterizerstates.FindKey(hash, index);
@@ -239,6 +244,7 @@ unsigned __int64 MakeSamplerHash(const SSamplerData &);
 namespace NRadEngine {
 ID3D11SamplerState *CGStateCache::GetSamplerState(const SSamplerData &sampler, unsigned __int64 *rethash)
 {
+    LEQ_TO_VK(GetSamplerState_Vk(sampler, rethash));
     const unsigned __int64 hash = MakeSamplerHash(sampler);
     unsigned __int64 index = (unsigned __int64)-1;
     unsigned int found = samplerstates.FindKey(hash, index);
@@ -258,6 +264,7 @@ ID3D11SamplerState *CGStateCache::GetSamplerState(const SSamplerData &sampler, u
 namespace NRadEngine {
 int CGStateCache::GetVertexShader(void *data, unsigned __int64 size, unsigned int bytecodehash, SGVertexShader &shader, unsigned int &created)
 {
+    LEQ_TO_VK(GetVertexShader_Vk(data, size, bytecodehash, shader, created));
     CSpinLocker l_(lock, 0, 1);
     unsigned __int64 index;
     unsigned int found = vertexshaders.FindKey(bytecodehash, index);
@@ -285,6 +292,7 @@ int CGStateCache::GetVertexShader(void *data, unsigned __int64 size, unsigned in
 namespace NRadEngine {
 int CGStateCache::GetHullShader(void *data, unsigned __int64 size, unsigned int bytecodehash, SGHullShader &shader, unsigned int &created)
 {
+    LEQ_TO_VK(GetHullShader_Vk(data, size, bytecodehash, shader, created));
     CSpinLocker l_(lock, 0, 1);
     unsigned __int64 index;
     unsigned int found = hullshaders.FindKey(bytecodehash, index);
@@ -308,6 +316,7 @@ int CGStateCache::GetHullShader(void *data, unsigned __int64 size, unsigned int 
 namespace NRadEngine {
 int CGStateCache::GetDomainShader(void *data, unsigned __int64 size, unsigned int bytecodehash, SGDomainShader &shader, unsigned int &created)
 {
+    LEQ_TO_VK(GetDomainShader_Vk(data, size, bytecodehash, shader, created));
     CSpinLocker l_(lock, 0, 1);
     unsigned __int64 index;
     unsigned int found = domainshaders.FindKey(bytecodehash, index);
@@ -331,6 +340,7 @@ int CGStateCache::GetDomainShader(void *data, unsigned __int64 size, unsigned in
 namespace NRadEngine {
 int CGStateCache::GetGeometryShader(void *data, unsigned __int64 size, unsigned int bytecodehash, SGGeometryShader &shader, unsigned int &created)
 {
+    LEQ_TO_VK(GetGeometryShader_Vk(data, size, bytecodehash, shader, created));
     CSpinLocker l_(lock, 0, 1);
     unsigned __int64 index;
     unsigned int found = geometryshaders.FindKey(bytecodehash, index);
@@ -354,6 +364,7 @@ int CGStateCache::GetGeometryShader(void *data, unsigned __int64 size, unsigned 
 namespace NRadEngine {
 int CGStateCache::GetPixelShader(void *data, unsigned __int64 size, unsigned int bytecodehash, SGPixelShader &shader, unsigned int &created)
 {
+    LEQ_TO_VK(GetPixelShader_Vk(data, size, bytecodehash, shader, created));
     CSpinLocker l_(lock, 0, 1);
     unsigned __int64 index;
     unsigned int found = pixelshaders.FindKey(bytecodehash, index);
@@ -412,6 +423,7 @@ static ID3D11DepthStencilState *MakeDepthStencilState(const SGDepthStencilStateD
 namespace NRadEngine {
 ID3D11DepthStencilState *CGStateCache::GetDepthStencilState(const SGDepthStencilStateDesc &state, unsigned __int64 *rethash)
 {
+    LEQ_TO_VK(GetDepthStencilState_Vk(state, rethash));
     const unsigned __int64 hash = MakeDepthStencilHash(state);
     unsigned __int64 index = (unsigned __int64)-1;
     unsigned int found = depthstencilstates.FindKey(hash, index);
@@ -443,6 +455,7 @@ template <class T> static unsigned __int64 ReleaseCachedShader(CSpinLockPtr &loc
 
 namespace NRadEngine {
 void CGStateCache::ReleaseVertexShader(unsigned int bytecodehash, SGVertexShader &shader) {
+    LEQ_TO_VK(ReleaseVertexShader_Vk(bytecodehash, shader));
     unsigned __int64 refcount = ReleaseCachedShader<ID3D11VertexShader>(lock, vertexshaders, bytecodehash);
     if (refcount == 0)
         CGRawInterface::DestroyVertexShader(shader);
@@ -451,6 +464,7 @@ void CGStateCache::ReleaseVertexShader(unsigned int bytecodehash, SGVertexShader
 
 namespace NRadEngine {
 void CGStateCache::ReleaseHullShader(unsigned int bytecodehash, SGHullShader &shader) {
+    LEQ_TO_VK(ReleaseHullShader_Vk(bytecodehash, shader));
     unsigned __int64 refcount = ReleaseCachedShader<ID3D11HullShader>(lock, hullshaders, bytecodehash);
     if (refcount == 0)
         CGRawInterface::DestroyHullShader(shader);
@@ -458,6 +472,7 @@ void CGStateCache::ReleaseHullShader(unsigned int bytecodehash, SGHullShader &sh
 }
 namespace NRadEngine {
 void CGStateCache::ReleaseDomainShader(unsigned int hash, SGDomainShader &shader) {
+    LEQ_TO_VK(ReleaseDomainShader_Vk(hash, shader));
     if (ReleaseCachedShader(lock, domainshaders, hash) == 0)
         CGRawInterface::DestroyDomainShader(shader);
 }
@@ -465,6 +480,7 @@ void CGStateCache::ReleaseDomainShader(unsigned int hash, SGDomainShader &shader
 
 namespace NRadEngine {
 void CGStateCache::ReleaseGeometryShader(unsigned int bytecodehash, SGGeometryShader &shader) {
+    LEQ_TO_VK(ReleaseGeometryShader_Vk(bytecodehash, shader));
     unsigned __int64 refcount = ReleaseCachedShader<ID3D11GeometryShader>(lock, geometryshaders, bytecodehash);
     if (refcount == 0)
         CGRawInterface::DestroyGeometryShader(shader);
@@ -473,6 +489,7 @@ void CGStateCache::ReleaseGeometryShader(unsigned int bytecodehash, SGGeometrySh
 
 namespace NRadEngine {
 void CGStateCache::ReleasePixelShader(unsigned int bytecodehash, SGPixelShader &shader) {
+    LEQ_TO_VK(ReleasePixelShader_Vk(bytecodehash, shader));
     unsigned __int64 refcount = ReleaseCachedShader<ID3D11PixelShader>(lock, pixelshaders, bytecodehash);
     if (refcount == 0)
         CGRawInterface::DestroyPixelShader(shader);

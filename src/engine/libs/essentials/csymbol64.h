@@ -9,6 +9,10 @@ class CSymbol64 {
 public:
     CSymbol64(__int64 v = -1) : value(v) {}
     CSymbol64(unsigned __int64 v) : value((__int64)v) {}
+#ifdef LEQ_ANDROID
+    CSymbol64(unsigned long v) : value((__int64)v) {}  // 16-digit hexadecimal literals are unsigned long on LP64
+    CSymbol64(long v) : value((__int64)v) {}
+#endif
     __int64 value;
     static const __int64 *GetSymbolAddress(const char *s) {
         return (const __int64 *)(((unsigned __int64)s + 7) & ~7ull);
@@ -31,4 +35,8 @@ public:
 
 }
 
+#ifdef LEQ_ANDROID
+#define RAD_SYM(s) ::NRadEngine::CSymbol64(LEQ_SYM64(s))
+#else
 #define RAD_SYM(s) ::NRadEngine::CSymbol64(::NRadEngine::CSymbol64::GetSymbolValue("\0\0\0\0\0\0\0\0" "OlPrEfIx" s))
+#endif

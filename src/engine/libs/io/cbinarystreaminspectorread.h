@@ -48,7 +48,7 @@ public:
         CArrayReader(CBinaryStreamInspectorRead<1> &i) : inspector(i) {}
         int Read(unsigned __int64 count, unsigned int *items) { return inspector.Read(count * sizeof(*items), (char *)items); }
         int Read(unsigned __int64 count, CSymbol64 *items) { return inspector.Read(count * sizeof(*items), (char *)items); }
-        template <class T> int Read(unsigned __int64 count, T *items, typename std::enable_if<!__is_trivially_copyable(T)>::type * = 0) {
+        template <class T> int Read(unsigned __int64 count, T *items, typename std::enable_if<!std::is_trivially_copyable<T>::value>::type * = 0) {
             CFirstPassInspector firstpass(inspector);
             for (unsigned __int64 i = 0; i < count; ++i)
                 RAD_RETURN_ON_ERROR(NRadEngine::Inspect(firstpass, items[i], RAD_SYM("items[i]")));
@@ -57,7 +57,7 @@ public:
                 RAD_RETURN_ON_ERROR(NRadEngine::Inspect(secondpass, items[i], RAD_SYM("items[i]")));
             return 0;
         }
-        template <class T> int Read(unsigned __int64 count, T *items, typename std::enable_if<__is_trivially_copyable(T)>::type * = 0) {
+        template <class T> int Read(unsigned __int64 count, T *items, typename std::enable_if<std::is_trivially_copyable<T>::value>::type * = 0) {
             RAD_RETURN_ON_ERROR(inspector.Read(count * sizeof(T), (char *)items));
             CSecondPassInspector secondpass(inspector);
             for (unsigned __int64 i = 0; i < count; ++i)

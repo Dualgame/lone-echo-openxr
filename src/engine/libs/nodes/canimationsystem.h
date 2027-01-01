@@ -8,7 +8,7 @@ class CAnimationSystem {
 public:
     ::NRadEngine::CFlagsT<unsigned int,1> animopts;
     float timescale;
-    long sequentialtracker;
+    RAD_LONG sequentialtracker;
     ::NRadEngine::SPad<4> pad_;
 private:
     static void InstallFactories();

@@ -109,14 +109,14 @@ int *CSysWindow::Create(const char *name, const CQuad &extents, unsigned int hid
 
     const C2Vector wpos = extents.BottomLeft();
     const C2Vector diag = extents.Diagonal();
-    const unsigned long style = hidden ? WS_OVERLAPPEDWINDOW : WS_OVERLAPPEDWINDOW | WS_VISIBLE;
-    const long xpos = (long)wpos.x;
-    const long ypos = (long)wpos.y;
+    const unsigned RAD_LONG style = hidden ? WS_OVERLAPPEDWINDOW : WS_OVERLAPPEDWINDOW | WS_VISIBLE;
+    const RAD_LONG xpos = (RAD_LONG)wpos.x;
+    const RAD_LONG ypos = (RAD_LONG)wpos.y;
     RECT rect = {};
     rect.left = xpos;
     rect.top = ypos;
-    rect.right = (long)(diag.x + wpos.x);
-    rect.bottom = (long)(diag.y + wpos.y);
+    rect.right = (RAD_LONG)(diag.x + wpos.x);
+    rect.bottom = (RAD_LONG)(diag.y + wpos.y);
     AdjustWindowRectEx(&rect, style, FALSE, 0);
 
     int *window = (int *)CreateWindowExA(0, kWindowClassName, name, style, xpos, ypos, rect.right - rect.left,
@@ -312,9 +312,9 @@ void CSysWindow::ShowMessageBox(int *handle, const char *msg, const char *captio
 }
 namespace NRadEngine {
 unsigned int CSysWindow::ProcessWindowHasFocus() {
-    const unsigned long procid = ::GetCurrentProcessId();
+    const unsigned RAD_LONG procid = ::GetCurrentProcessId();
     HWND foreground = GetForegroundWindow();
-    unsigned long procid_ = 0;
+    unsigned RAD_LONG procid_ = 0;
     GetWindowThreadProcessId(foreground, &procid_);
     return procid_ == procid;
 }
@@ -324,7 +324,7 @@ namespace NRadEngine {
 }
 namespace NRadEngine {
 unsigned int CSysWindow::ExternalProcessWindowHasFocus(int *extwinhandle) {
-    const unsigned long threadid = GetWindowThreadProcessId((HWND)extwinhandle, NULL);
+    const unsigned RAD_LONG threadid = GetWindowThreadProcessId((HWND)extwinhandle, NULL);
     GUITHREADINFO threadinfo;
     threadinfo.cbSize = sizeof(GUITHREADINFO);
     GetGUIThreadInfo(threadid, &threadinfo);

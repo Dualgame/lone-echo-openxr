@@ -460,6 +460,10 @@ protected:
     unsigned int MustEval(const ::NRadEngine::SPhDeltaParms &) const;
     unsigned int MustEval(const ::NRadEngine::SPhEdgeDeltaParms &) const;
     void EvaluateCollisionSet(unsigned int, unsigned int);
+#ifdef LEQ_ANDROID
+    void WarpJumpsFromRest();
+    void ReportBroken(const char *);
+#endif
     unsigned int CollisionsInSet() const;
     unsigned int FindEarliestCollisionInSet() const;
     void GenerateIndependentSet();

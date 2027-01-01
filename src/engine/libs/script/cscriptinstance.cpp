@@ -1,3 +1,6 @@
+#ifdef LEQ_BOTH
+#include "engine/libs/script/leq_menu.h"
+#endif
 #include "engine/libs/events/ceventdb_impl.h"
 #include "os/csysstring.h"
 #include "resource/cresource.h"
@@ -50,7 +53,11 @@ inline const __int64 *ScriptSymbolAddress(const char *s) { return (const __int64
 inline __int64 ScriptSymbolValue(const char *s) { return *ScriptSymbolAddress(s); }
 inline CSymbol64 ScriptNameSymbol(const char *s) { return CSymbol64(CSymbol64::CalculateSymbolValue(s, -1, 1, (unsigned __int64)-1, 1)); }
 }
+#ifdef LEQ_ANDROID
+#define RAD_SYM_V(s) ::NRadEngine::CSymbol64(LEQ_SYM64(s))
+#else
 #define RAD_SYM_V(s) ::NRadEngine::CSymbol64(::NRadEngine::ScriptSymbolValue("\0\0\0\0\0\0\0\0" "OlPrEfIx" s))
+#endif
 
 namespace NRadEngine {
 
@@ -311,6 +318,10 @@ void CScriptInstance::SetString(CSymbol64 name, const char *v) {
 
 namespace NRadEngine {
 void CScriptInstance::SendEvent(CSymbol64 name, CSymbol64 actor, CSymbol64 nodeid, unsigned short poolidx, CSymbol64 component, unsigned __int64 userdata) {
+#ifdef LEQ_BOTH
+    if (context.name == ::NLeq::kMenuScript)
+        ::NLeq::MenuEvent(*this, name, actor, nodeid, poolidx);
+#endif
     Resource()->SendEvent(context, name, actor, nodeid, poolidx, component, userdata);
     flags.Set(0x10);
 }

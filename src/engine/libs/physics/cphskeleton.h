@@ -31,7 +31,7 @@ public:
     ::NRadEngine::CFlagsT<unsigned int,1> flags;
     unsigned int iters;
     float lod;
-    volatile long taskcount;
+    volatile RAD_LONG taskcount;
     unsigned int iter_;
     ::NRadEngine::C3Vector skincom;
     ::NRadEngine::C34Matrix xform;

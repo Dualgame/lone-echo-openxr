@@ -1,4 +1,7 @@
 #pragma once
+#if defined(LEQ_ANDROID) && defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 #include "numerics/cmath.h"
 #include "numerics/cobb.h"
 #include "numerics/c3vector.h"
@@ -109,6 +112,14 @@ template <int N> unsigned int CKDop<N>::Intersects(const CKDop &o) const {
             return 0;
     return 1;
 }
+#if defined(LEQ_ANDROID) && defined(__aarch64__)
+template <> inline unsigned int CKDop<3>::Intersects(const CKDop &o) const {  // the same compares, without a branch for each
+    const uint32x4_t a = vorrq_u32(vcgtq_f32(vld1q_f32(l), vld1q_f32(o.h)), vcgtq_f32(vld1q_f32(o.l), vld1q_f32(h)));
+    const uint32x4_t b = vorrq_u32(vcgtq_f32(vld1q_f32(l + 4), vld1q_f32(o.h + 4)), vcgtq_f32(vld1q_f32(o.l + 4), vld1q_f32(h + 4)));
+    const uint32x4_t c = vcgtq_f32(vld1q_f32(l + 5), vld1q_f32(o.h + 5)), d = vcgtq_f32(vld1q_f32(o.l + 5), vld1q_f32(h + 5));  // 5 to 8, twice in part
+    return vmaxvq_u32(vorrq_u32(vorrq_u32(a, b), vorrq_u32(c, d))) == 0;
+}
+#endif
 template <int N> inline unsigned int CKDop<N>::Intersects(const CSphere &s) const {
     float r[3 * N];
     SlabRanges(s.c, r);

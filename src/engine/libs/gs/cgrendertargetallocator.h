@@ -45,6 +45,11 @@ public:
     void WriteAllocations() const;
     ::NRadEngine::SGRTAllocator BucketAllocator(::NRadEngine::ERenderTargetBucket);
     void FreeAll();
+#ifndef LEQ_ANDROID  // the Vulkan twins (leq_backend.h)
+protected:
+    void CreatePool_Vk(::NRadEngine::CGRenderTargetAllocator::SPool &, ::NRadEngine::CAllocator &, unsigned __int64);
+    void DestroyPool_Vk(::NRadEngine::CGRenderTargetAllocator::SPool &, ::NRadEngine::CAllocator &);
+#endif
 };
 }
 static_assert(sizeof(::NRadEngine::CGRenderTargetAllocator) == 1416, "sizeof NRadEngine::CGRenderTargetAllocator");

@@ -8,7 +8,7 @@
 #include <AK/SoundEngine/Common/AkCommonDefs.h>
 #include <AK/SoundEngine/Common/AkSpeakerConfig.h>
 namespace NRadEngine {
-void CWwiseAudioInputCallbackRegistry::AkExecCallback(unsigned long in_playingID, AkAudioBuffer *io_pBufferOut) {
+void CWwiseAudioInputCallbackRegistry::AkExecCallback(unsigned RAD_LONG in_playingID, AkAudioBuffer *io_pBufferOut) {
     io_pBufferOut->uValidFrames = 0;
     io_pBufferOut->eState = AK_Fail;
     CGlobal<CAudioInputCallbackRegistry> audioinput(0);
@@ -26,7 +26,7 @@ void CWwiseAudioInputCallbackRegistry::AkExecCallback(unsigned long in_playingID
 }
 
 namespace NRadEngine {
-void CWwiseAudioInputCallbackRegistry::AkGetFormatCallback(unsigned long playingid, AkAudioFormat &audioformat) {
+void CWwiseAudioInputCallbackRegistry::AkGetFormatCallback(unsigned RAD_LONG playingid, AkAudioFormat &audioformat) {
     CGlobal<CAudioInputCallbackRegistry> audioinput(0);
     CSpinLocker locker(audioinput->Lock(), 0, 1);
     const SAudioInputFormat *format = audioinput->Format(playingid);
@@ -39,7 +39,7 @@ void CWwiseAudioInputCallbackRegistry::AkGetFormatCallback(unsigned long playing
 
 namespace NRadEngine {
 }
-void SetAudioInputCallbacks(void (*)(unsigned long, AkAudioBuffer *), void (*)(unsigned long, AkAudioFormat &), float (*)(unsigned long) = nullptr);
+void SetAudioInputCallbacks(void (*)(unsigned RAD_LONG, AkAudioBuffer *), void (*)(unsigned RAD_LONG, AkAudioFormat &), float (*)(unsigned RAD_LONG) = nullptr);
 namespace NRadEngine {
 CWwiseAudioInputCallbackRegistry::CWwiseAudioInputCallbackRegistry(const CPresenceInit &init) : CAudioInputCallbackRegistry(init) { SetAudioInputCallbacks(AkExecCallback, AkGetFormatCallback); }
 }

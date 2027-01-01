@@ -29,6 +29,12 @@ int CCanvasDisplay::DestroyDisplay() {
 
 namespace NRadEngine {
 int CCanvasDisplay::Resize(unsigned __int64 &width, unsigned __int64 &height, EWindowMode mode) {
+#if defined(LEQ_ANDROID)
+    // A resize in every frame costs much and shows in nothing but the frame rate, so say so.
+    static unsigned int resizes;
+    if (++resizes <= 20 || resizes % 200 == 0)
+        NWriteLog::WriteLog(NWriteLog::eInfo, 0, "%sresize %u of all render targets: display %u x %u, mode %d", resizes == 20 ? "PROBLEM: many resizes: " : "", resizes, (unsigned int)width, (unsigned int)height, (int)mode);
+#endif
     int err = CCanvas::BeforeResize();
     if (err)
         return err;

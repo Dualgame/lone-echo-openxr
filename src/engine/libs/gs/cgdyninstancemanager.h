@@ -79,6 +79,9 @@ private:
     void WriteInstanceData(unsigned int, unsigned int, unsigned int, unsigned int *, unsigned int *, ::NRadEngine::CSphere *);
     void CalcInstanceGI(::NRadEngine::SGThreadContext &);
     void CullInstances(::NRadEngine::SGThreadContext &, unsigned int, const unsigned int * const, const ::NRadEngine::C44Matrix * const);
+#ifdef LEQ_ANDROID
+    void ChooseLevels();
+#endif
     void UpdateDrawArgs(::NRadEngine::SGThreadContext &);
     unsigned int CalcMaxSortPasses() const;
     void SortFirstPass(::NRadEngine::SGThreadContext &, unsigned int);

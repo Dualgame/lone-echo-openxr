@@ -13,7 +13,7 @@ public:
     int z;
     int w;
     C4iVector(bool);
-    C4iVector(int);
+    C4iVector(int = 0);
     C4iVector(int, int, int, int);
     C4iVector(const ::NRadEngine::C2iVector &);
     C4iVector(const ::NRadEngine::C3iVector &);
@@ -51,7 +51,7 @@ static_assert(offsetof(::NRadEngine::C4iVector, z) == 8, "offsetof NRadEngine::C
 static_assert(offsetof(::NRadEngine::C4iVector, w) == 12, "offsetof NRadEngine::C4iVector::w");
 
 namespace NRadEngine {
-inline C4iVector::C4iVector(int v = 0) : x(v), y(v), z(v), w(v) {}
+inline C4iVector::C4iVector(int v) : x(v), y(v), z(v), w(v) {}
 inline C4iVector::C4iVector(int ax, int ay, int az, int aw) : x(ax), y(ay), z(az), w(aw) {}
 }
 

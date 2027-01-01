@@ -31,7 +31,7 @@ CErrMsg::CErrMsg(const char *file_, unsigned int line_, CSymbol64 errcode, const
 }
 
 namespace NRadEngine {
-CErrMsg::CErrMsg(const char *file_, unsigned int line_, CSymbol64 errcode, const char *msg, char *args) : CBasicErr(file_, line_, errcode) {
+CErrMsg::CErrMsg(const char *file_, unsigned int line_, CSymbol64 errcode, const char *msg, va_list args) : CBasicErr(file_, line_, errcode) {
     if (msg)
         SetMessageV(msg, args);
 }
@@ -45,7 +45,7 @@ int CErrMsg::Serialize(CSerializer &serializer) {
 }
 
 namespace NRadEngine {
-void CErrMsg::SetMessageV(const char *msg, char *args) { if (msg) desc.VSPrintF(msg, args); }
+void CErrMsg::SetMessageV(const char *msg, va_list args) { if (msg) desc.VSPrintF(msg, args); }
 }
 
 namespace NRadEngine {

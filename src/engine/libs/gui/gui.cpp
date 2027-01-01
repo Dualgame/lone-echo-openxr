@@ -1461,7 +1461,7 @@ void PopTextShadow()
 }}
 
 namespace NRadEngine { namespace NRadGui {
-void TextV(const char * fmt, char * args);
+void TextV(const char * fmt, va_list args);
 
 void TextF(const char * fmt, ...)
 {
@@ -1944,6 +1944,7 @@ void BeginRenderTexture(const char *name, const CGRenderTexture &texture)
     drawlist->AddCallback(RenderCommandSelectRenderTarget, const_cast<CGRenderTexture *>(gCurrentRenderTexture));
 }
 
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 void EndRenderTexture()
 {
     RAD_ASSERT(gCurrentRenderTexture != nullptr);
@@ -1965,8 +1966,10 @@ void EndRenderTexture()
     io.DisplayVisibleMax = C_(safe.TopRight());
     gCurrentRenderTexture = nullptr;
 }
+#endif
 }}
 
+#ifndef LEQ_ANDROID  // only for the order of the PC exe
 namespace NRadEngine {
 template void CTableA<float, 0>::Grow(const float *, unsigned __int64);
 template void CTableA<float, 0>::SetEntry(unsigned __int64, const float *, unsigned __int64) const;
@@ -1974,6 +1977,7 @@ template CTableA<float, 0>::~CTableA();
 template CTable<float>::~CTable();
 template CMemBlockTA<float, 0>::~CMemBlockTA();
 }
+#endif
 #include "engine/libs/essentials/cglobal.h"
 namespace NRadEngine { class CGRenderer; }
 namespace NRadEngine {

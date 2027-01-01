@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "engine/libs/physics/cphpagedpool.h"
 #include <stddef.h>
 namespace NRadEngine { namespace NRadGame { class CR14FuryPhBroadPhase; }}
@@ -133,10 +136,15 @@ namespace NRadEngine { namespace NRadGame {
 void SR14FuryPhNarrowUpdateDOPsTask::UpdateDOPs(CR14FuryPhBody &body, unsigned short t) {
     const SPhGeoFull &geof = body.Geo().Full();
     const CPhTriangle &tri = geof.triangles[t];
-    volatile long *lock = &body.trilocks[t];
+    volatile RAD_LONG *lock = &body.trilocks[t];
     unsigned int ftag = broad->ftag;
+#ifdef LEQ_ANDROID
+    for (unsigned int tries = 0; !CSysThread::AtomicUpdateVariable32(lock, 0, 1);)
+        ::NLeq::WaitABit(tries);  // the thread that holds it may have lost its core
+#else
     while (!CSysThread::AtomicUpdateVariable32(lock, 0, 1)) {
     }
+#endif
     if (geof.partown[tri.p0] == t && !body.HasParDOP(tri.p0, ftag))
         body.ComputeParDOP(tri.p0, ftag);
     if (geof.partown[tri.p1] == t && !body.HasParDOP(tri.p1, ftag))

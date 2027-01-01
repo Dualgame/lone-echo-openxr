@@ -37,7 +37,7 @@ void CRingBuffer::Shutdown()
 #if RAD_RINGBUFFER_BARRIER_INT
 volatile int *CRingBuffer::AttemptBarrier(EAllocationResult *res)
 #else
-volatile long *CRingBuffer::AttemptBarrier(EAllocationResult *res)
+volatile RAD_LONG *CRingBuffer::AttemptBarrier(EAllocationResult *res)
 #endif
 {
     if (locked) {

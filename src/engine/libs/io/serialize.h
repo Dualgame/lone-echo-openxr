@@ -121,7 +121,7 @@ template <class T> int SerializeArray(CSerializer &serializer, unsigned __int64 
     return 0;
 }
 
-template <class T, int N> int Serialize(CSerializer &serializer, CFlagsT<T, N> &flags) {
+template <class T, __int64 N> int Serialize(CSerializer &serializer, CFlagsT<T, N> &flags) {
     if (serializer.BulkSerialize() && serializer.SerializeMode() == CSerializer::eAttach) {
         T *ptr = 0;
         RAD_RETURN_ON_ERROR(SerializeArray(serializer, N, ptr));

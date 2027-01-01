@@ -54,7 +54,7 @@ public:
     ::NRadEngine::CMap<::NRadEngine::CSymbol64,::NRadEngine::SArchiveLoadContext *> archives;
     unsigned __int64 pendingarchiveloads;
     unsigned int currentlanguage;
-    long asyncunloadcount;
+    RAD_LONG asyncunloadcount;
     ::NRadEngine::CAllocator * primaryallocator;
 protected:
     static int CompleteArchiveLoad(::NRadEngine::SArchiveLoadContext &);

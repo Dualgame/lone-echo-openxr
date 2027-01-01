@@ -9,6 +9,7 @@ public:
     CDynList *operator->() const { return (CDynList *)Pointer(); }
 };
 
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 char *CDynList::AddItem(CDynList *list, unsigned __int64 index, unsigned __int64 size, const CDynBase::CDef &def) {
     CDynTarget<CDynList> self(list, 0);
     CDynData *data = CDynData::Active();
@@ -17,10 +18,13 @@ char *CDynList::AddItem(CDynList *list, unsigned __int64 index, unsigned __int64
     RAD_ASSERT(index <= self->itemblock.Count());
     return data->InsertDynamic(&self->itemblock, index, size, def);
 }
+#endif
 
 unsigned int CDynList::Valid(unsigned __int64 index) const { return itemblock.Item(index) != 0; }
 
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 unsigned int CDynList::IndexIsA(unsigned __int64 index, CSymbol64 type) const { return itemblock.ItemType(index)->IsA(type); }
+#endif
 }
 
 namespace NRadEngine {

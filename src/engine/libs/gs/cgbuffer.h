@@ -1,3 +1,7 @@
+#ifdef LEQ_ANDROID
+#include "leq_draws.h"
+#endif
+
 #pragma once
 
 #include "engine/libs/containers/cflags.h"
@@ -237,6 +241,9 @@ public:
         RAD_ASSERT(size > 0 && data != nullptr);
         RAD_ASSERT(size <= Size());
         void *mapped = Map();
+#ifdef LEQ_ANDROID
+    if (::NLeq::Inventory()) ::NLeq::DrawUpdate(size);
+#endif
         CMemory::Copy(mapped, data, size);
         Unmap();
     }
@@ -264,6 +271,25 @@ public:
     ::NRadEngine::SGIndexBuffer IndexBuffer() const;
     template <class T0> void MapAndSetData(const T0 &data) { MapAndSetData(&data, sizeof(T0)); }
     template <class T0> T0 *Map() { return static_cast<T0 *>(Map()); }
+#ifndef LEQ_ANDROID  // the Vulkan twins (leq_backend.h)
+protected:
+    void CleanupResources_Vk();
+public:
+    void Initialize_Vk(const ::NRadEngine::SGStructuredBufferInit &, ::NRadEngine::CAllocator &);
+    void Initialize_Vk(const ::NRadEngine::SGTypedBufferInit &, ::NRadEngine::CAllocator &);
+    void Initialize_Vk(const ::NRadEngine::SGByteAddressBufferInit &, ::NRadEngine::CAllocator &);
+    void Initialize_Vk(const ::NRadEngine::SGConstantBufferInit &, ::NRadEngine::CAllocator &);
+    void Initialize_Vk(const ::NRadEngine::SGVertexBufferInit &, ::NRadEngine::CAllocator &);
+    void Initialize_Vk(const ::NRadEngine::SGIndexBufferInit &, ::NRadEngine::CAllocator &);
+    void Shutdown_Vk();
+    void *Map_Vk();
+    void Unmap_Vk();
+    void ConstantBufferBind_Vk(::NRadEngine::SGThreadContext &, unsigned int) const;
+    void ConstantBufferBind_Vk(::NRadEngine::CGSComputeContext &) const;
+    ::NRadEngine::SGBufferInput CreateSubView_Vk(unsigned __int64, unsigned __int64) const;
+    ::NRadEngine::SGVertexBuffer VertexBuffer_Vk() const;
+    ::NRadEngine::SGIndexBuffer IndexBuffer_Vk() const;
+#endif
 };
 }
 static_assert(sizeof(::NRadEngine::CGBuffer) == 48, "sizeof NRadEngine::CGBuffer");

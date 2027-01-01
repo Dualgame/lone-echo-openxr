@@ -20,10 +20,10 @@ namespace NRadEngine {
 
 class __declspec(dllimport) MiniDmpSender {
 public:
-    MiniDmpSender(const wchar_t *, const wchar_t *, const wchar_t *, const wchar_t *, unsigned long);
+    MiniDmpSender(const wchar_t *, const wchar_t *, const wchar_t *, const wchar_t *, unsigned RAD_LONG);
     virtual ~MiniDmpSender();
-    bool setFlags(unsigned long);
-    unsigned long getFlags() const;
+    bool setFlags(unsigned RAD_LONG);
+    unsigned RAD_LONG getFlags() const;
     void sendAdditionalFile(const wchar_t *);
     void createReport(_EXCEPTION_POINTERS *);
 private:
@@ -138,7 +138,7 @@ unsigned int WriteLogFile(const CFixedStringT<512> &path)
         while (history.Dequeue(line))
         {
             line += "\n";
-            unsigned long written = 0;
+            unsigned RAD_LONG written = 0;
             const unsigned int length = static_cast<unsigned int>(line.Length());
             if (!WriteFile(file, line.Ascii(), length, &written, nullptr))
                 return 0;
@@ -155,13 +155,13 @@ unsigned int WriteTempLog(const CFixedStringT<512> &path, CFixedStringT<4096> &r
     void *file = CreateFileA(path.Ascii(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE)
         return 0;
-    unsigned long written = 0;
+    unsigned RAD_LONG written = 0;
     if (!WriteFile(file, report.Ascii(), static_cast<unsigned int>(report.Length()), &written, nullptr))
         return 0;
     return 1;
 }
 
-long ProcessException(const char *emailaddr, const char *recipientname, _EXCEPTION_POINTERS *exception, unsigned __int64 skipframes)
+RAD_LONG ProcessException(const char *emailaddr, const char *recipientname, _EXCEPTION_POINTERS *exception, unsigned __int64 skipframes)
 {
     CFixedStringT<4096> report;
     report += "Build Perforce Label:  ";
@@ -256,7 +256,7 @@ long ProcessException(const char *emailaddr, const char *recipientname, _EXCEPTI
 }
 
 namespace NRadEngine {
-long ProcessException(const char *, const char *, _EXCEPTION_POINTERS *, unsigned __int64);
+RAD_LONG ProcessException(const char *, const char *, _EXCEPTION_POINTERS *, unsigned __int64);
 
 unsigned int CDebugCrashReport::ExceptionHandler(const char *emailaddr, const char *recipientname, void *exceptioninfo) {
     static __declspec(align(64)) CSpinLock lock;

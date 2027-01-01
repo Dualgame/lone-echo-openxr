@@ -152,6 +152,13 @@ static_assert(offsetof(::NRadEngine::SSceneShutdownTask, allocator) == 32, "offs
 #include "engine/libs/gs/cgtextureresource.h"
 #include "engine/libs/gs/cgtexturestreaming.h"
 #include "engine/libs/gs/cgstaticinstance.h"
+#ifdef LEQ_ANDROID
+#include "leq_simplify.h"
+#endif
+#ifdef LEQ_ANDROID
+#include "leq_pieces.h"
+#endif
+#include "engine/libs/gs/cgbonecache.h"
 inline unsigned int NRadEngine::CGVisibility::MeshOffset() const { return visdata ? visdata->offsets.meshoffset : 0; }
 
 inline unsigned int NRadEngine::CGVisibility::LightOffset() const { return visdata ? visdata->offsets.lightoffset : 0; }
@@ -509,6 +516,9 @@ void CGScene::CullLevelShadowInstances(const C44Matrix &viewproj, const C44Matri
 namespace NRadEngine {
 unsigned int CGScene::CullActorMeshes(const C44Matrix &viewproj, const C44Matrix &transf, const SCullContext &cullctxt)
 {
+#if defined(LEQ_ANDROID)
+    ::NLeq::PiecesView(cullctxt.viewportidx, &viewproj.a0);
+#endif
     CFrustumCuller culler;
     culler.Prepare(viewproj, 0);
     return culler.SphereVisible(transformedsphere);
@@ -1565,6 +1575,11 @@ void CGScene::RenderLevelMeshes(const SRenderContext &context) const
     const unsigned __int64 nummeshes = meshes.Used();
     SGMeshRenderContext meshrendercontext(*context.collector, currtransf, &activesets);
     const unsigned __int64 numviewports = CGRenderConfig::NumActiveViewports();
+#if defined(LEQ_ANDROID)
+    ::NLeq::SLevelSet *const levels = ::NLeq::LevelsOf(meshlist.Resource());
+    const C3Vector camera = context.renderer->GetViewInv(0, eRenderViewMono).Row3AsVec3();
+    const C3Vector localcamera = camera * currtransfinv;
+#endif
     for (unsigned __int64 meshidx = 0; meshidx < nummeshes; ++meshidx) {
         unsigned short vpmask = 0;
         for (unsigned __int64 vpidx = 0; vpidx < numviewports; ++vpidx) {
@@ -1578,6 +1593,20 @@ void CGScene::RenderLevelMeshes(const SRenderContext &context) const
                 vpmask |= 1 << vpidx;
         }
         vpmask &= viewportmask;
+#if defined(LEQ_ANDROID)
+        if (vpmask && levels) {
+            const CGMeshData &data = *meshes[meshidx].MeshData();
+            CGVertexFormat::SVertexElement element;
+            if (!meshlist.Resource()->Data().vertexbuffers[data.vbindex].format.GetElement(CGVertexFormat::eSkinWeights, element) && !data.morphcount) {
+                ::NLeq::LevelsApply(levels, meshidx, meshes[meshidx], &localcamera.x);
+            } else if (!data.morphcount && bonecache && bonecache->prevbones.Used()) {
+                const ::NLeq::SPieceActor piece = {::NLeq::PiecesOf(meshlist.Resource()), &currtransf.a0, &bonecache->prevbones[0].x, bonecache->numbones};
+                ::NLeq::LevelsApply(levels, meshidx, meshes[meshidx], ::NLeq::PieceDistance(piece, data.vbindex, &data.sphere.c.x, &camera.x), false);
+            } else {
+                ::NLeq::LevelsApply(levels, meshidx, meshes[meshidx], 0.0f, false);
+            }
+        }
+#endif
         if (vpmask)
             meshes[meshidx].Render(meshrendercontext, vpmask);
     }
@@ -1593,6 +1622,33 @@ void CGScene::RenderActorMeshes(const SRenderContext &context) const
     SGMeshRenderContext meshrendercontext(*context.collector, currtransf, &activesets);
 
     const unsigned __int64 nummeshes = meshes.Used();
+#if defined(LEQ_ANDROID)
+    if (::NLeq::gPieces && !DisableCulling()) {
+        ::NLeq::SPieceActor piece = {::NLeq::PiecesOf(meshlist.Resource()), &currtransf.a0, nullptr, 0};
+        ::NLeq::SLevelSet *const levels = ::NLeq::LevelsOf(meshlist.Resource());
+        const C3Vector camera = context.renderer->GetViewInv(0, eRenderViewMono).Row3AsVec3();
+        const float *w = &currtransf.a0;
+        const bool mirrored = w[0] * (w[5] * w[10] - w[6] * w[9]) - w[1] * (w[4] * w[10] - w[6] * w[8]) + w[2] * (w[4] * w[9] - w[5] * w[8]) < 0;
+        for (unsigned __int64 i = 0; i < nummeshes; ++i) {
+            const CGMeshData &data = *meshes[i].MeshData();
+            CGVertexFormat::SVertexElement element;
+            const bool skin = meshlist.Resource()->Data().vertexbuffers[data.vbindex].format.GetElement(CGVertexFormat::eSkinWeights, element);
+            unsigned short mask = actorvisviewportmask;
+            const bool known = !data.morphcount && (!skin || (bonecache && bonecache->prevbones.Used()));
+            if (!data.morphcount && (!skin || (bonecache && bonecache->prevbones.Used()))) {  // prevbones: the bones of the last upload, that of this frame
+                piece.bones = skin ? &bonecache->prevbones[0].x : nullptr;
+                piece.numbones = skin ? bonecache->numbones : 0;
+                mask = ::NLeq::PieceViews(piece, data.vbindex, &data.sphere.c.x, mask);
+            }
+            if (mask) {
+                if (levels)
+                    ::NLeq::LevelsApply(levels, i, meshes[i], known ? ::NLeq::PieceDistance(piece, data.vbindex, &data.sphere.c.x, &camera.x) : 0.0f, mirrored);
+                meshes[i].Render(meshrendercontext, mask);
+            }
+        }
+        return;
+    }
+#endif
     for (unsigned __int64 i = 0; i < nummeshes; ++i)
         meshes[i].Render(meshrendercontext, actorvisviewportmask);
 }

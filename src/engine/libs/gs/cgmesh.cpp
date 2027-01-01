@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_draws.h"
+#endif
 #include "error/errormacros.h"
 #include "engine/libs/gs/cgmesh.h"
 #include "gs/cgmesh.h"
@@ -170,6 +173,35 @@ int CGMesh::Initialize(const SGMeshInit &init)
 
         CGDrawDataSet &drawset = drawdatasets[i];
         RAD_RETURN_ON_ERROR(drawset.Initialize(drawinit, settings));
+#ifdef LEQ_ANDROID
+        const auto resource = init.meshlist ? init.meshlist->Resource()->Name() :
+                              init.instancelist ? init.instancelist->Name() : init.dyninstlist->Name();
+        // CGScene::PrivInitMeshes supplies the level's light buffer only for non-actors.
+        const bool level = init.instancelist || (init.meshlist && init.dirlightbuffer);
+        const char *kind = drawset.maindraw.vstate.skinningenabled ? "skinned" : level ? "static" : "dynamic";
+        const char *lod = "-";
+        if (init.instancelist) {
+            // A draw can batch different nodes. Only label it when every instance has the same fade class.
+            const auto &data = init.instancelist->InstancesData();
+            for (unsigned j = 0; j < data.instancescount[init.meshidx]; ++j) {
+                const unsigned fade = data.lodfadelookup[data.instanceoffsets[init.meshidx] + j];
+                const auto *rows = data.lod.lodfadeslopeoffs.Get() + fade / 4 * 4;
+                float slopes[16];
+                memcpy(slopes, rows, sizeof(slopes));
+                const bool in = slopes[fade % 4] > 0, out = slopes[8 + fade % 4] < 0;
+                const char *type = in ? (out ? "band" : "far") : (out ? "near" : "always");
+                if (j && strcmp(lod, type)) { lod = "mixed"; break; }
+                lod = type;
+            }
+        }
+        auto tag = [&](const CGDrawData &d) {
+            ::NLeq::DrawMesh(&d, &drawset.maindraw, resource, meshdata->name, (unsigned)init.meshidx,
+                drawinit.material->resource ? (uint64_t)drawinit.material->resource->Name() : 0, kind, lod, level);
+        };
+        tag(drawset.maindraw);
+        for (const auto &d : drawset.passdraws)
+            tag(d);
+#endif
         if (init.dirlightbuffer)
             drawset.SetDirLightBuffer(init.dirlightbuffer);
         if (hasmorphtargets)

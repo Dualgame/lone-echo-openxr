@@ -1,9 +1,13 @@
 #ifndef RAD_ASSERT_LOG
 #define RAD_ASSERT_LOG(cond) do { do { } while (0); } while (0)
 #endif
+#ifdef LEQ_ANDROID
+#include "leq_test.h"
+#endif
 #include "engine/libs/gs/cgresourcetracker.h"
 #include "engine/libs/gs/cgrendertarget.h"
 #include "engine/libs/gs/gstypes_win7.h"
+#include "engine/libs/gs/leq_backend.h"
 #include "engine/libs/threading/cthread.h"
 #include <stddef.h>
 #include "vr/cvr.h"
@@ -198,6 +202,9 @@ static_assert(sizeof(ovrTextureSwapChainDesc_) == 40, "sizeof ovrTextureSwapChai
 static_assert(sizeof(ovrTrackingState_) == 312, "sizeof ovrTrackingState_");
 static_assert(sizeof(ovrTrackerPose_) == 64, "sizeof ovrTrackerPose_");
 static_assert(sizeof(ovrEyeRenderDesc_) == 56, "sizeof ovrEyeRenderDesc_");
+#ifdef LEQ_BOTH
+namespace NLeq { bool NewFov(ovrFovPort_ *eyes); float EyeSeparation(); }  // leq_ovr.cpp
+#endif
 static_assert(sizeof(ovrLayerEyeFov_) == 152, "sizeof ovrLayerEyeFov_");
 static_assert(sizeof(ovrViewScaleDesc_) == 28, "sizeof ovrViewScaleDesc_");
 static_assert(sizeof(ovrHmdDesc_) == 264, "sizeof ovrHmdDesc_");
@@ -320,7 +327,11 @@ void CVRTarget::Initialize(unsigned __int64 width_, unsigned __int64 height_, ET
 }
 void CVRTarget::SetRenderTarget(const SGRenderTarget &target) { rt = target; }
 static CVRTarget gVRTarget;
+#ifdef LEQ_ANDROID
+static unsigned int gEnablePresent = 0;
+#else
 static unsigned int gEnablePresent = 1;
+#endif
 static unsigned int gReQueryTrackerPos = 1;
 static unsigned int gSubmitToOVR = 1;
 static SSubmitData gSubmitData;
@@ -341,6 +352,9 @@ void SSubmitData::Refresh()
     const ::ovrRecti_ rightvp = { { vpsize.x / 2, 0 }, { vpsize.x / 2, vpsize.y } };
     eyelayer.Viewport[0] = leftvp;
     eyelayer.Viewport[1] = rightvp;
+#ifdef LEQ_ANDROID
+    ::NLeq::DrawnSize(vpsize.x, vpsize.y);
+#endif
 
     display = gDisplay;
     eyetarget = gEyeTarget.rendertargets[gEyeTarget.currtexture];
@@ -428,15 +442,33 @@ static C3Vector BlendVelocityHistory(const CFixedQueue<C3Vector, 45> &velhistory
 }
 
 namespace NRadEngine {
+void leqVkMirror(const SGDisplay &display, const SGTexture &picture, unsigned int wait);  // cgsurfacemanager_vk.cpp
+void leqVkShowMirror(const SGDisplay &display);
 void DoVRSubmission()
 {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("VR submission");
+#endif
     if (gFlushBeforeSubmit)
     {
-        gContext.immcontext->End(gFlushQuery);
-        gContext.immcontext->Flush();
-        while (gContext.immcontext->GetData(gFlushQuery, 0, 0, 0) != S_OK) {}
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("wait for the GPU before submission");
+#endif
+#ifndef LEQ_VK
+        if (!LeqVulkan())
+        {
+            gContext.immcontext->End(gFlushQuery);
+            gContext.immcontext->Flush();
+            while (gContext.immcontext->GetData(gFlushQuery, 0, 0, 0) != S_OK) {}
+        }
+#endif
     }
 
+#ifndef LEQ_VK
+    const bool mirror = LeqVulkan() && gEnablePresent;  // the copy goes into the frame that the headset gets
+    if (mirror)
+        leqVkMirror(gSubmitData.display->Display(), gSubmitData.fakedisplay->Texture(), CGRenderConfig::EnableVRVSync());
+#endif
     if (!gSubmitData.displaylost && gSubmitToOVR)
         ovr_CommitTextureSwapChain(gSession, gSubmitData.eyelayer.ColorTexture[0]);
 
@@ -465,7 +497,10 @@ void DoVRSubmission()
     if (!syncinterval && wndmode != eFullScreen && flipmodelsupported)
         presentflags |= 0x200;
 
-    if (gEnablePresent)
+#ifndef LEQ_VK
+    if (mirror)
+        leqVkShowMirror(display);
+    if (!LeqVulkan() && gEnablePresent)
     {
         ID3D11ShaderResourceView *fakedisplaysrv = gSubmitData.fakedisplay->Texture().data;
         ID3D11Resource *fakedisplayres = 0;
@@ -502,6 +537,7 @@ void DoVRSubmission()
             displayres = 0;
         }
     }
+#endif
 }
 }
 
@@ -633,21 +669,26 @@ int CVR::InitGraphics(CGRenderTargetManager &rtmgr, const CGDisplay *display)
     if (!rtmgr.FindRenderTarget(kViewportTarget))
         rtmgr.RegisterTarget(kViewportTarget, &gVRTarget, 1);
     gFakeDisplay = rtmgr.FindRenderTexture(kBackBuffer);
-    D3D11_QUERY_DESC querydesc;
-    CMemory::Fill(&querydesc, 0, sizeof(querydesc));
-    querydesc.Query = D3D11_QUERY_EVENT;
-    querydesc.MiscFlags = 0;
-    gContext.device->CreateQuery(&querydesc, &gFlushQuery);
-    ID3D11Device1 *dev1 = nullptr;
-    gContext.device->QueryInterface(IID_PPV_ARGS(&dev1));
-    if (dev1)
+#ifndef LEQ_VK
+    if (!LeqVulkan())
     {
-        const D3D_FEATURE_LEVEL featurelevels10[] = { D3D_FEATURE_LEVEL_10_0 };
-        dev1->CreateDeviceContextState(0, featurelevels10, 1, D3D11_SDK_VERSION, __uuidof(ID3D10Device), nullptr, &gD3D10State);
-        gContext.immcontext->QueryInterface(IID_PPV_ARGS(&gDevCtxt1));
-        RAD_ASSERT_LOG(gDevCtxt1 != nullptr);
-        do { if (dev1) { dev1->Release(); dev1 = nullptr; } } while (0);
+        D3D11_QUERY_DESC querydesc;
+        CMemory::Fill(&querydesc, 0, sizeof(querydesc));
+        querydesc.Query = D3D11_QUERY_EVENT;
+        querydesc.MiscFlags = 0;
+        gContext.device->CreateQuery(&querydesc, &gFlushQuery);
+        ID3D11Device1 *dev1 = nullptr;
+        gContext.device->QueryInterface(IID_PPV_ARGS(&dev1));
+        if (dev1)
+        {
+            const D3D_FEATURE_LEVEL featurelevels10[] = { D3D_FEATURE_LEVEL_10_0 };
+            dev1->CreateDeviceContextState(0, featurelevels10, 1, D3D11_SDK_VERSION, __uuidof(ID3D10Device), nullptr, &gD3D10State);
+            gContext.immcontext->QueryInterface(IID_PPV_ARGS(&gDevCtxt1));
+            RAD_ASSERT_LOG(gDevCtxt1 != nullptr);
+            do { if (dev1) { dev1->Release(); dev1 = nullptr; } } while (0);
+        }
     }
+#endif
     ovr_GetSessionStatus(gSession, &gSessionStatus);
     do { NWriteLog::WriteLog(NWriteLog::eInfo, 0, "Successfully initialized OVR D3D components."); } while (0);
     return 0;
@@ -665,11 +706,13 @@ void CVR::ShutdownGraphics()
         gFlushQuery = 0;
     }
 
+#ifndef LEQ_VK
     if (gDevCtxt1)
     {
         gDevCtxt1->Release();
         gDevCtxt1 = 0;
     }
+#endif
 
     if (gD3D10State)
     {
@@ -819,6 +862,17 @@ void CVR::BeginFrame()
         gTrackingState = ovr_GetTrackingState(gSession, predframetime, 1);
         gTrackerPose = ovr_GetTrackerPose(gSession, 0);
 
+#ifdef LEQ_BOTH
+        if (::NLeq::NewFov(gHmdDesc.DefaultEyeFov))  // the runtime tells it with the first picture, LibOVR did before
+            for (int i = 0; i < 2; ++i)
+                gEyeRenderDesc[i] = ovr_GetRenderDesc(gSession, i ? ::ovrEye_Right : ::ovrEye_Left, gHmdDesc.DefaultEyeFov[i]), gEyeLayer.Fov[i] = gEyeRenderDesc[i].Fov;
+#endif
+#if defined(LEQ_ANDROID) || defined(LEQ_BOTH)
+        // One snapshot for both the view matrices and the poses sent to OpenXR.
+        const float half = ::NLeq::EyeSeparation() * 0.5f;
+        gEyeRenderDesc[0].HmdToEyeOffset.x = -half;
+        gEyeRenderDesc[1].HmdToEyeOffset.x = half;
+#endif
         const ::ovrVector3f_ hmdeyeviewoffset[2] = { gEyeRenderDesc[0].HmdToEyeOffset, gEyeRenderDesc[1].HmdToEyeOffset };
         ovr_CalcEyePoses(gTrackingState.HeadPose.ThePose, hmdeyeviewoffset, gEyeRenderPose);
     }
@@ -843,7 +897,8 @@ void CVR::EndFrame()
 
     gSubmitData.Refresh();
 
-    if (gUseOverlappedSubmission)
+    // Vulkan: the recorder belongs to this thread, and the submission records the copy into the image of the headset
+    if (!LeqVulkan() && gUseOverlappedSubmission)
     {
         gSubmissionPending = 1;
         gSubmissionRequestEvent.SignalEvent();
@@ -859,6 +914,9 @@ void CVR::WaitForSubmission()
 {
     if (gSubmissionPending)
     {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("wait for the submission thread");
+#endif
         gSubmissionDoneEvent.WaitOnEvent((unsigned __int64)-1);
         gSubmissionPending = 0;
     }
@@ -1071,15 +1129,27 @@ void CVR::ResetHUDTransform() {}
 }
 
 namespace NRadEngine {
+void leqVkEyeTarget(int index, C2iVector size, unsigned int format, SGRenderTarget &target, SGTexture &texture);  // cgsurfacemanager_vk.cpp
+void leqVkDropEyeTarget(SGRenderTarget &target, SGTexture &texture);
+}
+namespace NRadEngine {
 void CVR::BeforeResize()
 {
     ::ovrTextureSwapChainData *swapchain = gEyeTarget.swapchain;
     if (swapchain)
     {
-        for (unsigned __int64 i = 0; i < 3; ++i)
-            if (gEyeTarget.rendertargets[i].data) { gEyeTarget.rendertargets[i].data->Release(); gEyeTarget.rendertargets[i].data = 0; }
-        for (unsigned __int64 i = 0; i < 3; ++i)
-            if (gEyeTarget.textures[i].data) { gEyeTarget.textures[i].data->Release(); gEyeTarget.textures[i].data = 0; }
+        if (LeqVulkan())
+        {
+            for (unsigned __int64 i = 0; i < 3; ++i)
+                leqVkDropEyeTarget(gEyeTarget.rendertargets[i], gEyeTarget.textures[i]);
+        }
+        else
+        {
+            for (unsigned __int64 i = 0; i < 3; ++i)
+                if (gEyeTarget.rendertargets[i].data) { gEyeTarget.rendertargets[i].data->Release(); gEyeTarget.rendertargets[i].data = 0; }
+            for (unsigned __int64 i = 0; i < 3; ++i)
+                if (gEyeTarget.textures[i].data) { gEyeTarget.textures[i].data->Release(); gEyeTarget.textures[i].data = 0; }
+        }
 
         ovr_DestroyTextureSwapChain(gSession, swapchain);
         gEyeTarget.swapchain = 0;
@@ -1124,6 +1194,11 @@ int CVR::Resize(C2iVector displaysize)
     RAD_ASSERT_LOG(gEyeTarget.numtextures <= 3);
     for (int swpidx = 0; swpidx < gEyeTarget.numtextures; ++swpidx)
     {
+        if (LeqVulkan())
+        {
+            leqVkEyeTarget(swpidx, rtsize, RTFormat(), gEyeTarget.rendertargets[swpidx], gEyeTarget.textures[swpidx]);
+            continue;
+        }
         ID3D11Texture2D *swaptexture = nullptr;
         res = ovr_GetTextureSwapChainBufferDX(gSession, swapchain, swpidx, IID_PPV_ARGS(&swaptexture));
         if (res != 0)
@@ -1341,10 +1416,12 @@ double CVR::DeltaTime()
 
 namespace NRadEngine {
 void CVR::DetectRiftHeadphones(::AkInitSettings &initSettings, ::AkPlatformInitSettings &platformInitSettings) {
+#ifndef LEQ_ANDROID  // OpenSL ES has one output
     wchar_t outStr[128];
     if (ovr_GetAudioDeviceOutGuidStr(outStr) >= 0) {
         initSettings.eMainOutputType = AkAPI_Wasapi;
         platformInitSettings.idAudioDevice = AK::GetDeviceIDFromName(outStr);
     }
+#endif
 }
 }

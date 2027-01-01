@@ -1278,23 +1278,41 @@ void CEngine::RenderBefore() {
 }
 }
 
+#ifdef LEQ_ANDROID
+namespace NRadEngine {
+void ReleaseReplacedTextures();  // cgtextureresource_win.cpp
+}
+#endif
 namespace NRadEngine {
 void CEngine::Render()
 {
     if (config.sections.False(1)) {
         DoRenderOverlapTasks(this);
+#ifdef LEQ_ANDROID
+        ReleaseReplacedTextures();
+#endif
         return;
     }
 
     CGlobal<CTaskScheduler> scheduler(0);
     if (flags.False(8) && IsInitialized()) {
+#ifdef LEQ_ANDROID
+        {
+            LEQ_ZONE("scene graph");
+#endif
         canvas.RenderSceneGraph(root2d, camnode);
+#ifdef LEQ_ANDROID
+        }
+#endif
         CGlobal<CAnimationSystem>::Instance()->EndFrame();
         if (CGlobal<CTaskScheduler>::Instance())
             scheduler->AddTask(RenderOverlapTask, this, 0, &renderoverlapgroup, 0, (unsigned int)-1, (unsigned int)-1, eTaskPriorityNormal,
                                "RenderOverlapTask", 0x800000ff);
         else
             DoRenderOverlapTasks(this);
+#ifdef LEQ_ANDROID
+        LEQ_ZONE("submit to GPU");
+#endif
         canvas.SubmitToGPU();
         CGlobal<CGRenderer> renderer(0);
         renderer->RemoveAllRenderPoolContexts();
@@ -1307,6 +1325,9 @@ void CEngine::Render()
         CThreadData<CTaskKernel, 0> kernel;
         kernel->SyncOnGroup(&renderoverlapgroup, eTaskGroupSyncGroupOnly, "<sync>");
     }
+#ifdef LEQ_ANDROID
+    ReleaseReplacedTextures();
+#endif
     if (displayhandle && !CSysWindow::UpdateWindow(displayhandle))
         shouldexit = 1;
     if (NRadGui::Hidden() && quitonescape && CSysWindow::GetEscapePressed(displayhandle))

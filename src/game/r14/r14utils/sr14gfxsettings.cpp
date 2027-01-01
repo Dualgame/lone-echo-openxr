@@ -1,3 +1,8 @@
+#ifdef LEQ_ANDROID
+#include "leq_lod.h"
+#include <stdlib.h>
+#include <sys/system_properties.h>
+#endif
 #include "game/r14/r14utils/sr14gfxsettings.h"
 #include "engine/libs/gs/cgresourcetracker.h"
 #include "engine/libs/gs/cgshadowmappool.h"
@@ -282,7 +287,13 @@ void ApplyRuntimeGfxSettings(const SR14GfxSettings &settings)
     CGRenderConfig::SetShadowCascadeDistanceScale(quality.cascadedistance);
     CGRenderConfig::SetStaggerCascadeUpdates(quality.staggerfarcascades);
     CGRenderConfig::SetEnableVolumetrics(quality.volumetrics);
+#ifdef LEQ_ANDROID
+    // The common settings of all builds: level 1 with bloom. The level 1 of the PC has none; own settings (level 0) count
+    const unsigned int bloom = settings.qualitylevel == eGfxQualityLow ? 1u : (unsigned int)quality.bloom;
+    CGRenderConfig::SetEnableBloom(bloom);
+#else
     CGRenderConfig::SetEnableBloom(quality.bloom);
+#endif
     CGRenderConfig::SetLightQualityLevel((ELightQualityLevel)(1 << quality.lights));
     CGRenderConfig::SetParticleQualityLevel((EParticleQualityLevel)(1 << quality.fx));
     CGRenderConfig::SetCustomViewportScale(0, settings.resolutionscale);
@@ -290,7 +301,24 @@ void ApplyRuntimeGfxSettings(const SR14GfxSettings &settings)
     CGRenderConfig::SetEnableAutoResolution(settings.adaptiveresolution);
     CGRenderConfig::SetAutoResolutionMinScale(settings.adaptiveresminscale);
     CGRenderConfig::SetAutoResolutionMaxScale(settings.adaptiveresmaxscale);
+#ifdef LEQ_ANDROID
+    ::NLeq::Log("graphics: level %d, shadows %u msaa %d, cascades %u, bloom %u, volumetrics %u, lights %d, meshes %d, fx %d, textures %d", (int)settings.qualitylevel, quality.shadowresolution,
+                (int)quality.shadowmsaa, quality.cascaderesolution, bloom, quality.volumetrics, (int)quality.lights, (int)quality.meshes, (int)quality.fx, (int)quality.textures);
+    // The whole eye picture is drawn, always. Property debug.leq.res: part of it in percent, 0: the dynamic resolution of the PC (down to 0.7)
+    char part[PROP_VALUE_MAX] = "";
+    const int percent = __system_property_get("debug.leq.res", part) > 0 ? atoi(part) : 100;
+    CGRenderConfig::SetEnableAutoResolution(percent == 0);
+    CGRenderConfig::SetManualResolutionScale((percent ? percent : 100) * 0.01f);
+    ::NLeq::Log("picture: %d %% of the eye texture (0: dynamic, %.2f to %.2f), viewport scale %.2f, multires %u, taa %u, msaa %d", percent, settings.adaptiveresminscale, settings.adaptiveresmaxscale,
+                settings.resolutionscale, settings.multires, settings.temporalaa, (int)settings.msaa);
+    CGRenderConfig::SetAutoResolutionFrameRate(72);  // the refresh rate of port/src/leq_ovr.cpp; the default of the PC is 90
+    // measured in the tutorial: the sharpening pass costs 0.4 ms, the smaller zones of multires save 1.1 ms
+    CGRenderConfig::SetSharpeningAmount(0.0f);
+    CGRenderConfig::SetVRHiResolutionCutoff(0.35f);
+    CGRenderConfig::SetVRMedResolutionCutoff(0.65f);
+#else
     CGRenderConfig::SetAutoResolutionFrameRate(settings.adaptiverestargetframerate);
+#endif
     CGRenderConfig::SetAutoResolutionHeadRoom(settings.adaptiveresheadroom);
     if (quality.textures == eGfxTextureQualityLow) {
         CGRenderConfig::SetMaxStreamedTextureMips(10);
@@ -316,6 +344,9 @@ void ApplyRuntimeGfxSettings(const SR14GfxSettings &settings)
         CGRenderConfig::SetGlobalLODDistanceScale(2.0f);
         CGRenderConfig::SetGlobalModelDistanceThreshold(0.0f);
     }
+#ifdef LEQ_ANDROID
+    CGRenderConfig::SetGlobalLODDistanceScale(CGRenderConfig::GlobalLODDistanceScale() * NLeq::LodNear());
+#endif
     CGlobal<CEngine>::Instance()->SetWindowMode(settings.fullscreen ? eBorderless : eWindowed);
     CGRenderConfig::SetDisplayIndex(settings.display);
 }

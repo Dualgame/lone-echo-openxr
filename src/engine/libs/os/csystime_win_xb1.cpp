@@ -57,7 +57,7 @@ __int64 CSysTime::GetTime()
     return time(nullptr);
 }
 
-long CSysTime::GetTime32()
+RAD_LONG CSysTime::GetTime32()
 {
     return _time32(nullptr);
 }

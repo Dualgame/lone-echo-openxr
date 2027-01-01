@@ -1,4 +1,7 @@
+#ifndef LEQ_ANDROID
 #include <windows.h>
+#endif
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include "essentials/csymbol64.h"
@@ -370,13 +373,13 @@ unsigned __int64 CSysString::SCPrintF(const char *format, ...) {
 }
 
 namespace NRadEngine {
-unsigned __int64 CSysString::VSNPrintF(char *buffer, unsigned __int64 len, const char *format, char *args) {
+unsigned __int64 CSysString::VSNPrintF(char *buffer, unsigned __int64 len, const char *format, va_list args) {
     return vsnprintf_s(buffer, len, _TRUNCATE, format, args);
 }
 }
 
 namespace NRadEngine {
-unsigned __int64 CSysString::VSCPrintF(const char *format, char *args) { return _vscprintf(format, args); }
+unsigned __int64 CSysString::VSCPrintF(const char *format, va_list args) { return _vscprintf(format, args); }
 }
 namespace NRadEngine {
 unsigned __int64 CSysString::SScanF(const char *buffer, const char *format, ...) {
@@ -389,7 +392,7 @@ unsigned __int64 CSysString::SScanF(const char *buffer, const char *format, ...)
 }
 
 namespace NRadEngine {
-unsigned __int64 CSysString::VSScanF(const char *buffer, const char *format, char *args) {
+unsigned __int64 CSysString::VSScanF(const char *buffer, const char *format, va_list args) {
     return vsscanf(buffer, format, args);
 }
 }
@@ -631,13 +634,28 @@ void CSysString::SubString(const char *str, unsigned __int64 size, unsigned __in
 
 namespace NRadEngine {
 void CSysString::ToWideChar(wchar_t *__restrict dst, const char *__restrict src, unsigned __int64 dstsize) {
+#ifdef LEQ_ANDROID  // wchar_t holds a whole code point here
+    unsigned __int64 n = 0;
+    for (const unsigned char *s = (const unsigned char *)src; *s && n + 1 < dstsize;) {
+        unsigned int c = *s++;
+        for (int more = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0, i = (c &= more ? 0x3f >> more : 0x7f, 0); i < more && (*s & 0xc0) == 0x80; ++i)
+            c = c << 6 | (*s++ & 0x3f);
+        dst[n++] = (wchar_t)c;
+    }
+    dst[n] = 0;
+#else
     MultiByteToWideChar(CP_UTF8, 0, src, -1, dst, (int)dstsize);
+#endif
 }
 }
 
 namespace NRadEngine {
 void CSysString::FromWideChar(char *__restrict dst, const wchar_t *__restrict src, unsigned __int64 dstsize) {
+#ifdef LEQ_ANDROID
+    FromWideCharFast(dst, src, dstsize);
+#else
     WideCharToMultiByte(0, 0, src, -1, dst, (int)dstsize, nullptr, nullptr);
+#endif
 }
 }
 

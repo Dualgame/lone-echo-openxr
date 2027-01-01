@@ -31,7 +31,7 @@ int DecompressAndReadFileSync(CMemBlockA<N> &uncompressed, const CFixedStringT<5
 }
 
 #include "externals/lz4/lz4.h"
-extern "C" int uncompress(unsigned char *, unsigned long *, const unsigned char *, unsigned long);
+extern "C" int uncompress(unsigned char *, unsigned RAD_LONG *, const unsigned char *, unsigned RAD_LONG);
 namespace NRadEngine {
 void CSysCompression::Initialize(unsigned __int64 threadcount) { COodleCompression::Initialize(threadcount); }
 void CSysCompression::Shutdown() { COodleCompression::Shutdown(); }
@@ -49,8 +49,8 @@ int CSysCompression::LZ4CompressBound(int inputsize) { return LZ4_compressBound(
 int CSysCompression::LZ4Compress(const char *source, char *dest, int inputsize) { return LZ4_compress_default(source, dest, inputsize, LZ4_compressBound(inputsize)); }
 int CSysCompression::LZ4Decompress(const char *source, char *dest, int inputsize, int maxoutputsize) { return LZ4_decompress_safe(source, dest, inputsize, maxoutputsize); }
 int CSysCompression::Inflate(char *uncompressed, unsigned __int64 &uncompressedsz, const char *compressed, unsigned __int64 compressedsz) {
-    unsigned long resultlen = (unsigned long)uncompressedsz;
-    const int zret = uncompress((unsigned char *)uncompressed, &resultlen, (const unsigned char *)compressed, (unsigned long)compressedsz);
+    unsigned RAD_LONG resultlen = (unsigned RAD_LONG)uncompressedsz;
+    const int zret = uncompress((unsigned char *)uncompressed, &resultlen, (const unsigned char *)compressed, (unsigned RAD_LONG)compressedsz);
     if (zret != 0)
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/os/csyscompression.cpp", 0x1cf, RAD_SYM("RAD:CODE ERROR"), "uncompress failed: %d", zret);
     uncompressedsz = resultlen;
@@ -58,6 +58,7 @@ int CSysCompression::Inflate(char *uncompressed, unsigned __int64 &uncompresseds
 }
 }
 
+#ifndef LEQ_ANDROID  // the PC linker dropped it: no user, and it calls functions that src/ does not have
 namespace NRadEngine {
 template <__int64 N>
 int CompressAndWriteFileSync(const CMemBlockA<N> &uncompressed, const CFixedStringT<512> &filepath) {
@@ -88,6 +89,7 @@ int CSysCompression::StreamingCompressAndWriteFileSync(const CMemBlockA<16> &unc
     return NRadEngine::StreamingCompressAndWriteFileSync<16>(uncompressed, filepath);
 }
 }
+#endif
 namespace NRadEngine {
 const char *StandIn_csyscompression() { return "1.2.11"; }
 }

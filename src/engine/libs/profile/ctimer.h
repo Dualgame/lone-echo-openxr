@@ -1,6 +1,8 @@
 #pragma once
 #include "engine/libs/os/csystime.h"
+#ifndef LEQ_ANDROID
 #include <windows.h>
+#endif
 
 namespace NRadEngine {
 

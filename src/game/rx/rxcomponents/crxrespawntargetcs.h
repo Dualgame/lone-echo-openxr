@@ -227,11 +227,11 @@ namespace NRadGame {
 namespace NRadEngine { namespace NRadGame {
 inline unsigned int CRxRespawnTargetCS::Release(SCompactPoolHandle hcomp) {
     SRxRespawnTargetCI &ci = components.Get(hcomp);
-    return CSysThread::AtomicUpdateVariable32((volatile long *)&ci.reserved, 1, 0);
+    return CSysThread::AtomicUpdateVariable32((volatile RAD_LONG *)&ci.reserved, 1, 0);
 }
 inline unsigned int CRxRespawnTargetCS::Reserve(SCompactPoolHandle hcomp) {
     SRxRespawnTargetCI &ci = components.Get(hcomp);
-    return ci.available && CSysThread::AtomicUpdateVariable32((volatile long *)&ci.reserved, 0, 1);
+    return ci.available && CSysThread::AtomicUpdateVariable32((volatile RAD_LONG *)&ci.reserved, 0, 1);
 }
 inline CTransfQ CRxRespawnTargetCS::WorldTransform(SCompactPoolHandle hcomp) const { return components.Get(hcomp).volume.TransfQ(); }
 }}

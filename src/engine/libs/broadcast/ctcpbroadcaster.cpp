@@ -502,6 +502,7 @@ void CTcpBroadcaster::InitializeClient()
 }
 }
 
+#ifndef LEQ_ANDROID  // the server half, see ctcpbroadcaster_server_win.h
 namespace NRadEngine {
 int CTcpBroadcaster::InitializeServer(const CSet<CUriContainer, CTable> &listeners, const STcpServerSettings &settings)
 {
@@ -512,6 +513,7 @@ int CTcpBroadcaster::InitializeServer(const CSet<CUriContainer, CTable> &listene
     return server->Initialize(listeners, settings);
 }
 }
+#endif
 
 namespace NRadEngine {
 void CTcpBroadcaster::Shutdown()
@@ -693,6 +695,7 @@ const STcpPeer STcpPeer::kAllPeers((unsigned int)-2, 0);
 const STcpPeer STcpPeer::kInvalidPeer((unsigned int)-1, 0);
 }
 
+#ifndef LEQ_ANDROID  // only for the order of the PC exe
 namespace NRadEngine {
 #pragma inline_depth(0)
 void StandIn_ctcpbroadcaster(CWebSocketCodec &codec, const CArrayView<unsigned char, 0> &view, const CUriContainer &uri, unsigned short &port) { codec.DecodeExternal(view); port = uri.Port(); }
@@ -701,3 +704,4 @@ void StandIn_ctcpbroadcaster(CWebSocketCodec &codec, const CArrayView<unsigned c
 namespace NRadEngine {
 template int CDelegate<int, const CArrayView<unsigned char, 0> &>::ProxyFn<CWebSocketCodec>(void *, const void *, const CArrayView<unsigned char, 0> &);
 }
+#endif

@@ -33,7 +33,7 @@ int CTlsStreamInspectorAttach::InspectTlsDynamicArray(T0 maxsize, T1 &container,
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT_BS "\\rad14\\dev\\src\\engine\\libs\\network/ctlsstreaminspectorattach.h", 161,
                                           RAD_SYM("RAD:DATA ERROR"), "tls dynamic array size is past the end of the stream");
     typedef typename std::remove_reference<decltype(container[0])>::type TEntry;
-    const T0 count = (T0)(size / sizeof(TEntry));
+    const T0 count = (T0)(unsigned int)(size / sizeof(TEntry));
     TEntry *buffer;
     RAD_RETURN_ON_ERROR(Attach(count, buffer));
     container = T1(buffer, count);

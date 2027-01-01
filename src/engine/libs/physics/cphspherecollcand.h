@@ -142,7 +142,7 @@ public:
     ::NRadEngine::CPhSphereCollCand * dependents[2];
     unsigned int depcount;
     unsigned int waitcount;
-    volatile long dependencies;
+    volatile RAD_LONG dependencies;
     ::NRadEngine::CFlagsT<unsigned int,1> flags;
     ::NRadEngine::CPhPagedTable<unsigned short> tris;
     ::NRadEngine::CPhPagedTable<::NRadEngine::SPhEffUniContact> uniconts;
@@ -218,14 +218,14 @@ static_assert(offsetof(::NRadEngine::CPhUniqueSet::SEntry, value) == 0, "offseto
 static_assert(offsetof(::NRadEngine::CPhUniqueSet::SEntry, next) == 4, "offsetof NRadEngine::CPhUniqueSet::SEntry::next");
 #include "engine/libs/physics/cphpagedpool.h"
 namespace NRadEngine {
-inline void CPhPagedTable<unsigned short>::Reset() {
+template <> inline void CPhPagedTable<unsigned short>::Reset() {
     root = 0;
     lastp = 0;
     pages = 0;
     used = 0;
     tag = pool ? pool->Tag() : (unsigned __int64)-1;
 }
-inline void CPhPagedTable<unsigned short>::Reset(CPhPagedPool *newpool) {
+template <> inline void CPhPagedTable<unsigned short>::Reset(CPhPagedPool *newpool) {
     pool = newpool;
     Reset();
 }

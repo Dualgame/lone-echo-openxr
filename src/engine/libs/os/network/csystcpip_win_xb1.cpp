@@ -44,6 +44,9 @@ namespace NRadEngine {
 static const char *TranslateWinsockError(__int64 winsockerror)
 {
     const char *errortext = "<untranslated error>";
+#ifdef LEQ_ANDROID
+    errortext = strerror((int)winsockerror);
+#else
     switch (winsockerror) {
     case WSA_INVALID_HANDLE: errortext = "WSA_INVALID_HANDLE"; break;
     case WSA_NOT_ENOUGH_MEMORY: errortext = "WSA_NOT_ENOUGH_MEMORY"; break;
@@ -140,6 +143,7 @@ static const char *TranslateWinsockError(__int64 winsockerror)
     case WSA_QOS_ESHAPERATEOBJ: errortext = "WSA_QOS_ESHAPERATEOBJ"; break;
     case WSA_QOS_RESERVED_PETYPE: errortext = "WSA_QOS_RESERVED_PETYPE"; break;
     }
+#endif
     return errortext;
 }
 }
@@ -168,7 +172,7 @@ CSysNet::SAddress CSysTcpIp::Lookup(const char *hostname, unsigned short port)
     sin->sin_port = htons(port);
     hostent *host = gethostbyname(hostname);
     if (host && host->h_addr_list[0])
-        sin->sin_addr.s_addr = *(unsigned long *)host->h_addr_list[0];
+        sin->sin_addr.s_addr = *(unsigned RAD_LONG *)host->h_addr_list[0];
     return address;
 }
 
@@ -216,7 +220,7 @@ int CSysTcpIp::BindSocket(unsigned __int64 socket, unsigned short &port)
 namespace NRadEngine {
 void CSysTcpIp::SetNonBlocking(unsigned __int64 socket, unsigned int nonblocking)
 {
-    unsigned long opt = nonblocking ? 1 : 0;
+    unsigned RAD_LONG opt = nonblocking ? 1 : 0;
     ioctlsocket(socket, FIONBIO, &opt);
 }
 }
@@ -255,7 +259,11 @@ int CSysTcpIp::WaitWritable(unsigned __int64 socket, unsigned int timeoutms, uns
     timeval time;
     time.tv_sec = int32_(timeoutms / 1000);
     time.tv_usec = int32_((timeoutms % 1000) * 1000);
+#ifdef LEQ_ANDROID
+    int result = select((int)socket + 1, NULL, &writefds, &exceptfds, &time);
+#else
     int result = select(0, NULL, &writefds, &exceptfds, &time);
+#endif
     if (result == SOCKET_ERROR) {
         writable = 0;
         return ErrorResult(WSAGetLastError());
@@ -287,9 +295,9 @@ int CSysTcpIp::Send(unsigned __int64 socket, const char *data, unsigned __int64 
     unsigned __int64 sent = 0;
     while (sent < size) {
         int ret;
-        unsigned long res = 0;
+        unsigned RAD_LONG res = 0;
         _WSABUF wsabuf;
-        wsabuf.len = (unsigned long)(size - sent);
+        wsabuf.len = (unsigned RAD_LONG)(size - sent);
         wsabuf.buf = (char *)data + sent;
         ret = WSASend(socket, &wsabuf, 1, &res, 0, NULL, NULL);
         if (ret == SOCKET_ERROR) {
@@ -333,12 +341,12 @@ int CSysTcpIp::Send(unsigned __int64 socket, const char *data, unsigned __int64 
 namespace NRadEngine {
 int CSysTcpIp::Receive(unsigned __int64 socket, char *data, unsigned __int64 &size, ENetConnState &connstate)
 {
-    unsigned long flags;
+    unsigned RAD_LONG flags;
     int ret;
-    unsigned long res = 0;
+    unsigned RAD_LONG res = 0;
     flags = 0;
     _WSABUF wsabuf;
-    wsabuf.len = (unsigned long)size;
+    wsabuf.len = (unsigned RAD_LONG)size;
     wsabuf.buf = data;
     ret = WSARecv(socket, &wsabuf, 1, &res, &flags, NULL, NULL);
     if (ret == SOCKET_ERROR) {

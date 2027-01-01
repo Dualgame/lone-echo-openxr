@@ -511,11 +511,11 @@ inline void CR14PowerCS::AdjustPower(SR14PowerCI &ci, float amount) {
 }
 
 inline void CR14PowerCS::SetPower(SR14PowerCI &ci, float amount) {
-    long newint = bitcast_<long>(amount);
-    volatile long *intvar = (volatile long *)&ci.power;
-    long oldint;
+    RAD_LONG newint = bitcast_<RAD_LONG>(amount);
+    volatile RAD_LONG *intvar = (volatile RAD_LONG *)&ci.power;
+    RAD_LONG oldint;
     do {
-        oldint = bitcast_<long>(ci.power);
+        oldint = bitcast_<RAD_LONG>(ci.power);
     } while (!CSysThread::AtomicUpdateVariable32(intvar, oldint, newint));
 }
 
@@ -547,7 +547,7 @@ inline void CR14PowerCS::AddTarget(SCompactPoolHandle hcomponent, CComponentHand
         do { NWriteLog::WriteLog(NWriteLog::eError, 0, "Trying to add target '%s' to power source '%s' but it already exists", htarget.ComponentSystem<CR14PowerCS>()->ActorDisplayName(htarget.Component()), ActorDisplayName(hcomponent)); } while (0);
     } else {
         targets.Insert(index, htarget);
-        CSysThread::AtomicOrVariable32((volatile long *)&ci.dirty, 1);
+        CSysThread::AtomicOrVariable32((volatile RAD_LONG *)&ci.dirty, 1);
     }
 }
 
@@ -562,7 +562,7 @@ inline void CR14PowerCS::RemoveTarget(SCompactPoolHandle hcomponent, CComponentH
         do { NWriteLog::WriteLog(NWriteLog::eError, 0, "Trying to remove target '%s' from power source '%s' but it doesn't exist", htarget.ComponentSystem<CR14PowerCS>()->ActorDisplayName(htarget.Component()), ActorDisplayName(hcomponent)); } while (0);
     } else {
         targets.Remove(index, 1);
-        CSysThread::AtomicOrVariable32((volatile long *)&ci.dirty, 1);
+        CSysThread::AtomicOrVariable32((volatile RAD_LONG *)&ci.dirty, 1);
     }
 }
 

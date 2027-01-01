@@ -9,8 +9,8 @@ namespace NRadEngine {
 class CWwiseAudioInputCallbackRegistry : public ::NRadEngine::CAudioInputCallbackRegistry {
 public:
 protected:
-    static void AkExecCallback(unsigned long, ::AkAudioBuffer *);
-    static void AkGetFormatCallback(unsigned long, ::AkAudioFormat &);
+    static void AkExecCallback(unsigned RAD_LONG, ::AkAudioBuffer *);
+    static void AkGetFormatCallback(unsigned RAD_LONG, ::AkAudioFormat &);
 public:
     static ::NRadEngine::CSymbol64 Category_();
     static ::NRadEngine::CSymbol64 Identity_();

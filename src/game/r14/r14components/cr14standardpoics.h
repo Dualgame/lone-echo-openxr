@@ -367,7 +367,7 @@ public:
     };
     volatile ::NRadEngine::CLockFreeStack<::NRadEngine::SComponentEvent>::UIndex used;
     volatile ::NRadEngine::CLockFreeStack<::NRadEngine::SComponentEvent>::UIndex free;
-    volatile long count;
+    volatile RAD_LONG count;
     ::NRadEngine::SPad<4> pad_;
     ::NRadEngine::CLockFreeStack<::NRadEngine::SComponentEvent>::SNode * data;
     unsigned __int64 datacount;

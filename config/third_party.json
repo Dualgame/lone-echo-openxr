@@ -43,6 +43,30 @@
   "habel": {
    "url": "https://www.cg.tuwien.ac.at/research/publications/2008/Habel_08_SSH/Habel_08_SSH-implementation.rar",
    "folder": ""
+  },
+  "vulkan": {
+   "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.370.zip",
+   "folder": "Vulkan-Headers-1.4.370"
+  },
+  "openxr": {
+   "url": "https://github.com/KhronosGroup/OpenXR-SDK-Source/releases/download/release-1.1.65/openxr_loader_windows-1.1.65.zip",
+   "folder": ""
+  },
+  "dxbc-spirv": {
+   "url": "https://github.com/doitsujin/dxbc-spirv/archive/2ecf5bc90a18faf8ed54d2e54f5bb973fdfc445f.zip",
+   "folder": "dxbc-spirv-2ecf5bc90a18faf8ed54d2e54f5bb973fdfc445f"
+  },
+  "spirv-headers": {
+   "url": "https://github.com/KhronosGroup/SPIRV-Headers/archive/c8ad050fcb29e42a2f57d9f59e97488f465c436d.zip",
+   "folder": "SPIRV-Headers-c8ad050fcb29e42a2f57d9f59e97488f465c436d"
+  },
+  "sse2neon": {
+   "url": "https://raw.githubusercontent.com/DLTcollab/sse2neon/v1.9.1/sse2neon.h",
+   "folder": ""
+  },
+  "meshoptimizer": {
+   "url": "https://github.com/zeux/meshoptimizer/archive/refs/tags/v0.25.zip",
+   "folder": "meshoptimizer-0.25"
   }
  },
  "files": [
@@ -549,7 +573,8 @@
    "out": "third_party/elephant/Include/JRSCoreTypes.h",
    "source": "elephant",
    "member": "Include/JRSCoreTypes.h",
-   "sha256": "da4e14197cde5c06aa347ac9f7ba9369117243c29c8b190dcc69c0d967076d8b"
+   "sha256": "16e9c291f0487ba701e72aef5aaaedae19213ef1fd918b6a94d0ac74acc285fc",
+   "patch": "patches/elephant/Include/JRSCoreTypes.h.json"
   },
   {
    "out": "third_party/elephant/Include/JRSMemory.h",
@@ -606,7 +631,7 @@
    "source": "directxtex",
    "member": "DDSTextureLoader/DDSTextureLoader.cpp",
    "patch": "patches/externals/directxtex_february_2016/ddstextureloader/ddstextureloader.cpp.json",
-   "sha256": "e05840c57c66cf96d248c4f603603e201e20301436a4f388073240bafaa739c5"
+   "sha256": "34e04dea315be4c780f96bd8b9b16294dd5db48413b5680298d2e6516723c025"
   },
   {
    "out": "src/externals/directxtex_february_2016/wictextureloader/wictextureloader.h",
@@ -652,14 +677,14 @@
    "source": "tetgen",
    "member": "tetgen.h",
    "patch": "patches/tetgen/tetgen.h.json",
-   "sha256": "06b196b651e21aa54f70238281d77ae395faa72d244bc3ffe5d48e3a3a381145"
+   "sha256": "baed9c7df2fccf106f24e43e7ada4cdbc9412a5ec9d6e94d8fea60132c1a897b"
   },
   {
    "out": "src/engine/libs/physics/tetgen/tetgen.cpp",
    "source": "tetgen",
    "member": "tetgen.cxx",
    "patch": "patches/tetgen/tetgen.cpp.json",
-   "sha256": "fadfdef0d584b85c7aab41077dd4fe815da47050d956b40c3d67e60371f26232"
+   "sha256": "4f9ab8463745f7b62be7f12065d2538e5c10f26c102cddd524b1ebdf09e5e4d5"
   },
   {
    "out": "src/engine/libs/physics/tetgen/predicates.cpp",
@@ -729,7 +754,7 @@
    "source": "embree",
    "member": "common/sys/intrinsics.h",
    "patch": "patches/externals/embree-1.0/common/sys/intrinsics.h.json",
-   "sha256": "9524ab9e96edf700e664181f67f8536dee51a20ba54bbc0bcc0d5cc9ebf712de"
+   "sha256": "79e738098d72cc3585dc2f9d957f840e3c794094ffb8d02a4429c92ac1759c3d"
   },
   {
    "out": "src/externals/embree-1.0/common/sys/platform.cpp",
@@ -855,6 +880,868 @@
    "source": "tetgen",
    "member": "LICENSE",
    "sha256": "7c71c535582465dcaf5cd4aaee7224b1e8b87fc27df3e7ad587a4ff3cfad7899"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_av1std.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_av1std.h",
+   "sha256": "83bc45ed585e664ccd57f112ad0eaf2a83c12276bf5a30081ae9e742b8ffeb6c"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_av1std_decode.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_av1std_decode.h",
+   "sha256": "e37184b12c11fe5c4990133040158c0e5ecdbafc52285880276cddee6aecb8d5"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_av1std_encode.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_av1std_encode.h",
+   "sha256": "c0388defe123f7e5fc02908d6ba868f58479a323da31d8e825b5fe2ac0523acb"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_h264std.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_h264std.h",
+   "sha256": "072e863dd05e8151b9e0f5b18a4cb52acbe618079b4ace71e3b60cce1ec9ccbc"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_h264std_decode.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_h264std_decode.h",
+   "sha256": "e401c6aea14f2e5d33cc8215d6a6725a9a6659e266a4f0b371c91d2a4cbde505"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_h264std_encode.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_h264std_encode.h",
+   "sha256": "30ef5fc7be25aec0fbebde8c4908d631690f2063d33c10ccea9edaa2ed0d728a"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_h265std.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_h265std.h",
+   "sha256": "ba1668e412d3483d945fc3707e3b25b30c0c43ffd347d9b8b536a1cc622000a8"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_h265std_decode.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_h265std_decode.h",
+   "sha256": "2da3a4c697f9b0b75a11181880e082ab13553ed5d915782c841e01be4793dfb0"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_h265std_encode.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_h265std_encode.h",
+   "sha256": "bbc4a232434a2268c3689a676a488a13bf1912bfa4ff9aeb3a54077905316bd1"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_vp9std.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_vp9std.h",
+   "sha256": "1c33ed11eda1225ba52250221378930129b9c78c4aecc91bb368fa3d00f9cf36"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codec_vp9std_decode.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codec_vp9std_decode.h",
+   "sha256": "37d5b7847a9dda12480ea6b27dfedb4c509eb61b91090b5b119a12bbb5c5b190"
+  },
+  {
+   "out": "third_party/vulkan/vk_video/vulkan_video_codecs_common.h",
+   "source": "vulkan",
+   "member": "include/vk_video/vulkan_video_codecs_common.h",
+   "sha256": "3fc937e75411bf82fd8dfaa721b07b2bb53307c891a347cc010d4747ce28f971"
+  },
+  {
+   "out": "third_party/vulkan/vulkan/vk_platform.h",
+   "source": "vulkan",
+   "member": "include/vulkan/vk_platform.h",
+   "sha256": "a2cd9085c66776845d2524c3b0e73ccf4827ba046aa6f676c4b8ddbed47d6552"
+  },
+  {
+   "out": "third_party/vulkan/vulkan/vulkan.h",
+   "source": "vulkan",
+   "member": "include/vulkan/vulkan.h",
+   "sha256": "ace769f4cd4c69a846c1778be95bfcd326038c8adc7630584ba33bcadd2f70a5"
+  },
+  {
+   "out": "third_party/vulkan/vulkan/vulkan_android.h",
+   "source": "vulkan",
+   "member": "include/vulkan/vulkan_android.h",
+   "sha256": "c86a8ebfd01302838efbf3e0e763194dc8bd66fc3ac231c41ea5e840fe1d2da3"
+  },
+  {
+   "out": "third_party/vulkan/vulkan/vulkan_core.h",
+   "source": "vulkan",
+   "member": "include/vulkan/vulkan_core.h",
+   "sha256": "d9eb3e9ff2ade0ec5f63fe870781c89e7e4102982dbac59f05e5b71a010c8c2c"
+  },
+  {
+   "out": "third_party/vulkan/vulkan/vulkan_win32.h",
+   "source": "vulkan",
+   "member": "include/vulkan/vulkan_win32.h",
+   "sha256": "68ffd3b0481ea8be18b5d183634d97924617ac23f8c465095ef40e1de300d272"
+  },
+  {
+   "out": "third_party/openxr/openxr/openxr.h",
+   "source": "openxr",
+   "member": "include/openxr/openxr.h",
+   "sha256": "183fce845edd297790082fd23b49f78f023be6438eb529ae59e2af5fbc6d8ee4"
+  },
+  {
+   "out": "third_party/openxr/openxr/openxr_platform.h",
+   "source": "openxr",
+   "member": "include/openxr/openxr_platform.h",
+   "sha256": "f17e6d752e0065ede9f2a4c8932155acff96462306a2468a67a6ad77484641d8"
+  },
+  {
+   "out": "third_party/openxr/openxr/openxr_platform_defines.h",
+   "source": "openxr",
+   "member": "include/openxr/openxr_platform_defines.h",
+   "sha256": "a458ba5777415f2de518fdcdcc87fcf8651ba0468c9f69a101378672aad80946"
+  },
+  {
+   "out": "third_party/openxr/x64/openxr_loader.lib",
+   "source": "openxr",
+   "member": "x64/lib/openxr_loader.lib",
+   "sha256": "1afaa7d1318a3e1239ed0507ccadcd30388b83aba2ffa8f05c8ebaa0e49e6291",
+   "binary": true
+  },
+  {
+   "out": "third_party/openxr/x64/openxr_loader.dll",
+   "source": "openxr",
+   "member": "x64/bin/openxr_loader.dll",
+   "sha256": "b0d0eed4e2b6aeb3ce529d82daf3daa5db104857d65c872884b4661142366ce2",
+   "binary": true
+  },
+  {
+   "out": "third_party/licenses/openxr.txt",
+   "source": "openxr",
+   "member": "share/doc/openxr/LICENSE",
+   "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  {
+   "out": "third_party/licenses/vulkan.txt",
+   "source": "vulkan",
+   "member": "LICENSES/Apache-2.0.txt",
+   "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_api.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_api.cpp",
+   "sha256": "715f72e5277fac5649a422a1acf180a5b1f25ea149ed3eb1c6d5fa3c1ee3cbc8"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_api.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_api.h",
+   "sha256": "ab60f9804e2daa7fbfed0b3bfba36433902d9c3bb645101a443118370c21585d"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_container.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_container.cpp",
+   "sha256": "1bdf62e6476962445bd399a31d793ba0b3b1ca2fa5489cde1cf48676818ac70b"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_container.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_container.h",
+   "sha256": "eff73aa361365b5df97547ae0510763b763e4632e3472616e7a195e81e5929e6"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_control_flow.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_control_flow.h",
+   "sha256": "22eaa4793f54be2684f713a7a67a30d79ec55697d54587026e12fedbe7c54d44"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_converter.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_converter.cpp",
+   "sha256": "3d9597d36808d381b77f1b40bbe63578237846d8d116daeb695b59b1285f9a85"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_converter.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_converter.h",
+   "sha256": "4928b19e8b810f21c3b61fca6749289f0d873268e00a239b4a73347896120222"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_disasm.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_disasm.cpp",
+   "sha256": "c5f5b24920f6069530c3d7d2c1399f464554bf27de61fef190ab42ee4566fa1f"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_disasm.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_disasm.h",
+   "sha256": "c26e724814c8954510019b41389df69d60b3b3ede6acbacf8d402181e69244d2"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_interface.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_interface.cpp",
+   "sha256": "e65c8db621dfe1083476bca2a6c8844ea5163495c5806fe0ab5d19ac1651bf22"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_interface.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_interface.h",
+   "sha256": "8d4d22233a8e6191fc1f6e70329708ab1da099dfc92bf21e26b771b88f922a77"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_io_map.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_io_map.cpp",
+   "sha256": "f24f3cc3bfe3303ae52367e9d6d725e01bd449543b1278cbacf61e40d0787eaf"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_io_map.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_io_map.h",
+   "sha256": "464c1b5397b7dd9999154d61fd89ae41ae4a803b8c33b7e6a073b83e7038f7a3"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_parser.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_parser.cpp",
+   "sha256": "f35cc6290deb3f49c9f5866d53e2f78aafa21b23ac7594ea2aebfc95871f5071"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_parser.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_parser.h",
+   "sha256": "c5e890efeeb695f474bdda801dad8a1418f6ec15b927f3a56735eb6ddef3b2da"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_registers.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_registers.cpp",
+   "sha256": "27af5ccc39a2cfe9e47118d57d1a0e4f09e7755f368e904841589579941df9a0"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_registers.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_registers.h",
+   "sha256": "9db6ba0547a61813a74722f1b6b3a60d0c277e63568e4fa0be73600f5c971d4d"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_resources.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_resources.cpp",
+   "sha256": "a64e3d15835ca4f097d7a19fa78e1dcab0df6c02332c529f783cd30f71a8826b"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_resources.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_resources.h",
+   "sha256": "bf84d796901a35356f70c1e64999268acf22419b79875d69425189e1c8b6bc86"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_signature.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_signature.cpp",
+   "sha256": "9264749d3a1a1d842fb634be7cac2bac725373d6ccc71629f6cd2a548883d15c"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_signature.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_signature.h",
+   "sha256": "d6d20c7657e5172203ee8dfffd84a9211a14ffbbee9f0f663b89ef033501a24e"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_types.cpp",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_types.cpp",
+   "sha256": "4a378f1b1593680153cf74068229bec4ff27fdac7f3d2094e38ed1569d10f679"
+  },
+  {
+   "out": "third_party/dxbc-spirv/dxbc/dxbc_types.h",
+   "source": "dxbc-spirv",
+   "member": "dxbc/dxbc_types.h",
+   "sha256": "7077cef22d66e18e920ed48d46c5bfac7caf8ab7b40b04af12ec4892b4d35830"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/ir.cpp",
+   "sha256": "7cad47fe1b02347ed7d85a075a367cede2d59f968d0f973a9c4d6d810227bc18"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir.h",
+   "source": "dxbc-spirv",
+   "member": "ir/ir.h",
+   "sha256": "c62777d1cf11f57a6b512c20f02bc3c2cfce4fe6e5378bb7d9a746083c9d54c8"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_builder.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_builder.cpp",
+   "sha256": "a299910342c0d34c017b8020a848132b623378f4294de85419fb5a764ab5b367"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_builder.h",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_builder.h",
+   "sha256": "94b150ec60e1baa505e9de6c0d48e134dbaa36bee2f920dd36be2af104fe89c7"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_container.h",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_container.h",
+   "sha256": "3dcf25c836ef11c7e89a24e112b4550508579283655ad9298910d44f81e19be9"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_disasm.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_disasm.cpp",
+   "sha256": "07d6f4e48081c9adfc9819068d4e800f1490a52cfb5109f31fbd490a4c73348f"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_disasm.h",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_disasm.h",
+   "sha256": "22644d88470b5393d040af585b5eb6286fc67d9e21c02ea1a7c2e02b42c76fd0"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_divergence.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_divergence.cpp",
+   "sha256": "a7de1b1adbf5efd9f8d5aa02896b9ef37ca6614b705b79c0c5f711fec96fb8e1"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_divergence.h",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_divergence.h",
+   "sha256": "1022ecc4033e5da54749184adf79d47957ef47c088b8c25f6989a2e786f70178"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_dominance.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_dominance.cpp",
+   "sha256": "ff47df5cb514dc91130c577a4da5ba490403e525661dbe0b72a5e7a65b4c7be5"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_dominance.h",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_dominance.h",
+   "sha256": "96767ef8f53dee6df66138939b88e6d70957183f2b922ec44d1cacb3f65c6b34"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_legalize.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_legalize.cpp",
+   "sha256": "e840161d3f6c5cf9883f40b0760c797da2d31a4368c499e248ae569c5226594d"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_legalize.h",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_legalize.h",
+   "sha256": "f6f9b25f743325b51fc96504eb77d0fd39f225dd91ab56b0ca7638df56bac0b4"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_serialize.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_serialize.cpp",
+   "sha256": "82dd8a67b159855c565e4c759ad8e48572471d51aa675db35106df9b2eefe954"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_serialize.h",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_serialize.h",
+   "sha256": "f647de4764b6905cd393c9edc5129752c90ef7604237e9370ba90de5613bcb92"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_utils.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_utils.cpp",
+   "sha256": "b6a99af1a67d7de79c24f49d004ebfafc738f805b1dc51fe81d382fb9d916194"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/ir_utils.h",
+   "source": "dxbc-spirv",
+   "member": "ir/ir_utils.h",
+   "sha256": "4d14b3db77ca3e8e1bd6f13439198f6dfd9e48d2d0d8c77fe862fa9e1049dc32"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_arithmetic.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_arithmetic.cpp",
+   "sha256": "14719c0be9852c86ff33c1765205ef181ba370496a8f3374b3df8ce6cac94527"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_arithmetic.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_arithmetic.h",
+   "sha256": "dcbfe45de3e029925757e0ab3319cf3f04bc1a5e16cd58ec0946d81e03ecdac3"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_buffer_indexing.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_buffer_indexing.cpp",
+   "sha256": "e6dd9433567b7c88037e0ecb7b85b6064ba27df507aed8831e39b42f46d8eab4"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_buffer_indexing.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_buffer_indexing.h",
+   "sha256": "ba526c269aac69a83be5f47f8c9f3a28a2dac41214e2b066822a3294017073a3"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_buffer_kind.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_buffer_kind.cpp",
+   "sha256": "bf17f7e530ed5b525e567a203cd81d8da79bb2a0b6d0efc2e0c07c775f6d988b"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_buffer_kind.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_buffer_kind.h",
+   "sha256": "4337166b260e8e1f30e4b5ff2a3ac6a74a7d50b6fb7c0772e7fd17361179c50b"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_cfg_cleanup.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_cfg_cleanup.cpp",
+   "sha256": "5d8b2b44bd59e58a35ef75894aa909cfc103eaadc9d769483f0604bcc46d9f57"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_cfg_cleanup.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_cfg_cleanup.h",
+   "sha256": "3bfdcb2d57d564af26fa51611d77d8bd6864a70b492076b87d9ce5ee0da716c8"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_cfg_convert.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_cfg_convert.cpp",
+   "sha256": "d47467975e4696f2ee74916a484f938d975adb05b1ee15409886f3545b8b9e02"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_cfg_convert.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_cfg_convert.h",
+   "sha256": "6e8f675f23191a7c78e738b37ff4b37f594cec8b936e102bf75fc3e3421882da"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_conditions.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_conditions.cpp",
+   "sha256": "5a0fba47d51f37da4a1f58883b749dbc771ac72fc12ac5e08d9ecc16403c3dce"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_conditions.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_conditions.h",
+   "sha256": "8f25f9b2d2ce2ab7dc3710be08ccc97fe5bee7e95a79a955fc0cdd47fe41fe37"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_cse.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_cse.cpp",
+   "sha256": "f1ce7078ed48a49474b1691ab295dda57d6b5f61e29095faf5a986a6f4d1aae3"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_cse.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_cse.h",
+   "sha256": "0a051db9171816fed03c555afa4cc6c5dee9416e8600fa89b93da167dc3e05b3"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_derivative.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_derivative.cpp",
+   "sha256": "bcc195f177d925907d1a51b3a741bff5d4a6c820ba66e6ecec48d81444d4a279"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_derivative.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_derivative.h",
+   "sha256": "e737c34f2a56002074cfe91aa3fcbbfb6888b9f6fce81358045374fd99cdad62"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_descriptor_indexing.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_descriptor_indexing.cpp",
+   "sha256": "4073a101946c769e974b6f5da0136d04e992a7465402793b30aa2db7e9002235"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_descriptor_indexing.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_descriptor_indexing.h",
+   "sha256": "54826a138801e0dfbbd703ed6a69478684965fe892a6ad176bb36b042c460ba0"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_eval.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_eval.cpp",
+   "sha256": "ff5d544e3ef12156658a4558de820aefa8bbe817e00584ed93eff16b0bee17b8"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_eval.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_eval.h",
+   "sha256": "c1c57aa887967d0a419e5767bdf8563e8a6a83cb57040dbcb96e4fcd3b7094b6"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_function.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_function.cpp",
+   "sha256": "1834e591bb24825e9deeab84d0c380d924b08934cab965cd3c32475b92bebe1d"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_function.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_function.h",
+   "sha256": "4651a1fc2a11d89047217f925ea38e5833a5119cab6e03fe4277433ee9709a74"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_lower_consume.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_lower_consume.cpp",
+   "sha256": "2cd0751716164e684bf7cb472ee7328af54f8e9c0c9d4876764749e1881c0346"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_lower_consume.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_lower_consume.h",
+   "sha256": "61f97cdca55ff639159a4beea9df2d64c7ebaf47462148adc9d8fe37defedb97"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_lower_io.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_lower_io.cpp",
+   "sha256": "06ff9fbb4d1fabb3f732d0c95ea73d547ac754b24e3a8e7dd0c427b5d40e2e15"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_lower_io.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_lower_io.h",
+   "sha256": "60509374786dc13331a8d72190e0a4167be0707e99c751501c41b5776e4f1f9d"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_lower_min16.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_lower_min16.cpp",
+   "sha256": "4bc9589f308c33b3e651bd5b940f8e975d7c3f5fe635847b603e2de7ca5ed9a7"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_lower_min16.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_lower_min16.h",
+   "sha256": "f892fd8d1957d9ade54a67f251373ccff96eabaa38811242310b5f062508680f"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_propagate_resource_types.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_propagate_resource_types.cpp",
+   "sha256": "bb5b64ab7683a51936605014a3796a56395966c05ece135fd036ec1ad2db3dce"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_propagate_resource_types.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_propagate_resource_types.h",
+   "sha256": "6eadec25d645bee83094dc130eed96c50140e76d568794827eb2583c76af04ac"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_propagate_types.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_propagate_types.cpp",
+   "sha256": "62a6e2ec67e04cbf72aaf3e5c4cfe92b671b184dc7776b41139dd5c12ef5378e"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_propagate_types.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_propagate_types.h",
+   "sha256": "f1e8cc68c13eab5dace50fcf8ef5bb728ac34d97712d2ed29e95945c609c6bed"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_remove_unused.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_remove_unused.cpp",
+   "sha256": "876e845c7f3a450a8dc986cdeb0dbd963bee69606781bc5d6da4980d2963bb76"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_remove_unused.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_remove_unused.h",
+   "sha256": "237aa2e4e6010ac54dd3c2ffe9ea1fb86c9213d7914100ecf9e04e6c9a51304e"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_scalarize.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_scalarize.cpp",
+   "sha256": "9efe1880bd5b9165c1374b09699ad225c9ac914e9f3e9ca34480bf8fed8269f2"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_scalarize.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_scalarize.h",
+   "sha256": "7763de90d6c547c4e763bfccf529bb20bf094ce22f5f72f3fa12e17aa17ffff3"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_scratch.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_scratch.cpp",
+   "sha256": "8e67bbda8c88532f9110f76d9379e3c07984ebab8cd1a2d84021b7c3ae6d0245"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_scratch.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_scratch.h",
+   "sha256": "7ed893481120c9977d7a4d91a20e92e2f483f243631a2eb6b5e5ab8836daece9"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_ssa.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_ssa.cpp",
+   "sha256": "4c82a52fb9ea10ed4609f0982ab5fb0207b707def1e0432f5b78ec0920434a59"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_ssa.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_ssa.h",
+   "sha256": "08d59a9f6184684e4f293e99958b65d48a3257aec936e073f8be488f1300f47f"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_ssa_utils.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_ssa_utils.h",
+   "sha256": "55548b1fe07ff3d56b6c386cbf4de0171ad95aa7bcce1c9435ed5fbfaebc263b"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_sync.cpp",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_sync.cpp",
+   "sha256": "46a047c824d45222292d6cdea2f728d22a1b3f27861fa5b56868fed6377c51af"
+  },
+  {
+   "out": "third_party/dxbc-spirv/ir/passes/ir_pass_sync.h",
+   "source": "dxbc-spirv",
+   "member": "ir/passes/ir_pass_sync.h",
+   "sha256": "07eb851c35e4ae20abf38f8d5561bdd07b7809addd3696434052f177819baae9"
+  },
+  {
+   "out": "third_party/dxbc-spirv/spirv/spirv_builder.cpp",
+   "source": "dxbc-spirv",
+   "member": "spirv/spirv_builder.cpp",
+   "sha256": "f55cdc9d412c66ada1d4f48ad3f9aae4791c6a82c841f79f0df9be29a6f49116",
+   "patch": "patches/dxbc-spirv/spirv/spirv_builder.cpp.json"
+  },
+  {
+   "out": "third_party/dxbc-spirv/spirv/spirv_builder.h",
+   "source": "dxbc-spirv",
+   "member": "spirv/spirv_builder.h",
+   "sha256": "58aec8d9af969b8f9505449f19368e04717378ed6cfb4eeea3d4e3717e69d8c5"
+  },
+  {
+   "out": "third_party/dxbc-spirv/spirv/spirv_mapping.cpp",
+   "source": "dxbc-spirv",
+   "member": "spirv/spirv_mapping.cpp",
+   "sha256": "8b653d2d894dc9e717998aace55c9647492ab3061ccac5ce25d787015cb7ea21"
+  },
+  {
+   "out": "third_party/dxbc-spirv/spirv/spirv_mapping.h",
+   "source": "dxbc-spirv",
+   "member": "spirv/spirv_mapping.h",
+   "sha256": "e9cfd37b60a5b8240acaad74a3324e6af079918c7f66a9a8e5bc9e70d4bc296b"
+  },
+  {
+   "out": "third_party/dxbc-spirv/spirv/spirv_types.h",
+   "source": "dxbc-spirv",
+   "member": "spirv/spirv_types.h",
+   "sha256": "69196dcdbb4e9a13c9471da0d56a8842257026adfbe54fa77753afba943544fd"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_bit.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_bit.h",
+   "sha256": "3aaf21f25b704c3f8dd08a05bcbd95a6b7e7f43e10c52756b457decac4982bed"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_byte_stream.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_byte_stream.h",
+   "sha256": "437b24c94dedbe5704572d54705e6d78b58dadba5870be14f607b60e2a7996d9"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_console.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_console.h",
+   "sha256": "4578463b8b50ef3c8a6200895c6f3c07e848ecd31120682c7297c8468738c878"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_debug.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_debug.h",
+   "sha256": "d0a450f403ab411170fa2372c811a6f7d9a09893613417841d83caf619939b77"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_flags.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_flags.h",
+   "sha256": "852b71ca0e5e32c1dc38b0c43e553325c0c08bcec68aae0d28d63d030db9d27a"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_float16.cpp",
+   "source": "dxbc-spirv",
+   "member": "util/util_float16.cpp",
+   "sha256": "c51f6d8bbe6d161857c2cb243569f55dac25e9dd79d6b1450af912fc9ce5013f"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_float16.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_float16.h",
+   "sha256": "29c80dd76ef2ee84fe9746e5eb570f42be3ba4cfa5accf56f448d2da71939258"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_fourcc.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_fourcc.h",
+   "sha256": "a0b709f5509561b26099f6a514c78e104704d98a81f978a935f1ce44387c9726"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_hash.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_hash.h",
+   "sha256": "5d1d55668f2c41cfc080824ca47ed4b44c15c9258179604b53227e0483ad3017"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_log.cpp",
+   "source": "dxbc-spirv",
+   "member": "util/util_log.cpp",
+   "sha256": "29b14a85de4c806ed036a486e2f1dc89a31017512b08c6d5fa67ea519c34bc39"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_log.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_log.h",
+   "sha256": "b0792fa0440a00acdb763e4bcb3a3989e4285469900fd70a54d4bd7564af01fc"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_md5.cpp",
+   "source": "dxbc-spirv",
+   "member": "util/util_md5.cpp",
+   "sha256": "5298ab9cd1a59fc2089d0373eeefccda9a2bfe6022509d749acfc56ae10b6b46"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_md5.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_md5.h",
+   "sha256": "554e93482f05dcbc8bac6f6688db223ea85df78985500da84dd9200781df30d5"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_small_vector.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_small_vector.h",
+   "sha256": "82c0ff0c3cae8e1fe2a615a15971152d106b376ce4807e08c964f5fb2417c767"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_swizzle.cpp",
+   "source": "dxbc-spirv",
+   "member": "util/util_swizzle.cpp",
+   "sha256": "be699f37a1e1bec587c440a50bc4eddd8e14794821a4d2c33c1dca832a213eb0"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_swizzle.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_swizzle.h",
+   "sha256": "9788fbbb7858aa70fec00698c90fafb6b2606ae2a346c6e64425d12e18a953e4"
+  },
+  {
+   "out": "third_party/dxbc-spirv/util/util_vle.h",
+   "source": "dxbc-spirv",
+   "member": "util/util_vle.h",
+   "sha256": "27be7c86d303230f761c7d0e55a12541b108d99d275b5d0d954bd72fbae66ea2"
+  },
+  {
+   "out": "third_party/dxbc-spirv/submodules/spirv_headers/include/spirv/unified1/spirv.hpp",
+   "source": "spirv-headers",
+   "member": "include/spirv/unified1/spirv.hpp",
+   "sha256": "072390a33b2b63ef4e6188d0244785709951a2730563fe15a471aea33eddaf88"
+  },
+  {
+   "out": "third_party/dxbc-spirv/submodules/spirv_headers/include/spirv/unified1/GLSL.std.450.h",
+   "source": "spirv-headers",
+   "member": "include/spirv/unified1/GLSL.std.450.h",
+   "sha256": "d18a932ee97c268a57e33134651d554dbe71a5654b975e89e9e9487fa59ac9df"
+  },
+  {
+   "out": "third_party/licenses/dxbc-spirv.txt",
+   "source": "dxbc-spirv",
+   "member": "LICENSE",
+   "sha256": "0f8a5e687bea942a30a8e39b9915294fbe44eca866e71307a9b7083ee0e69ad8"
+  },
+  {
+   "out": "third_party/licenses/spirv-headers.txt",
+   "source": "spirv-headers",
+   "member": "LICENSE",
+   "sha256": "ea43b1de38a6f90c488800d66dec1ed671e68cda530266bc96951fb5b6307613"
+  },
+  {
+   "out": "third_party/sse2neon/sse2neon.h",
+   "source": "sse2neon",
+   "member": "sse2neon.h",
+   "sha256": "78632498a57bf7e080e84cb8d74c47ce93b204cece77eab79de2908eb8bc92ed"
+  },
+  {
+   "out": "third_party/meshoptimizer/meshoptimizer.h",
+   "source": "meshoptimizer",
+   "member": "src/meshoptimizer.h",
+   "sha256": "c896a6d31dae787202172098e560eeef7780519e5ca085cf1a03e3f07ef0bb8a"
+  },
+  {
+   "out": "third_party/meshoptimizer/simplifier.cpp",
+   "source": "meshoptimizer",
+   "member": "src/simplifier.cpp",
+   "sha256": "a92aca2fa4a0e8e1aca91dbdd23b1c92a1ec2ff748a0827ce47cc8fb940477e8"
+  },
+  {
+   "out": "third_party/meshoptimizer/allocator.cpp",
+   "source": "meshoptimizer",
+   "member": "src/allocator.cpp",
+   "sha256": "0bff407ee165d338026badacce8bd37320372cc687631a2a8054afa7147f1e26"
+  },
+  {
+   "out": "third_party/meshoptimizer/vcacheoptimizer.cpp",
+   "source": "meshoptimizer",
+   "member": "src/vcacheoptimizer.cpp",
+   "sha256": "618429ef4db8ab9b16fde4e73dcf425d89452acbf103085478bc8b1761fa6689"
+  },
+  {
+   "out": "third_party/licenses/meshoptimizer.txt",
+   "source": "meshoptimizer",
+   "member": "LICENSE.md",
+   "sha256": "e4a26033e3551fb2722888949fbb41e77aee628e8e8f04dcffeee301aa7e5634"
+  },
+  {
+   "out": "third_party/elephant/Source/Android/JRSMemory_Android.cpp",
+   "source": "elephant",
+   "member": "Source/Android/JRSMemory_Android.cpp",
+   "patch": "patches/elephant/Source/Android/JRSMemory_Android.cpp.json",
+   "sha256": "0387a5265e2613dd10071fead1169ebc00065752e458eaae1e57571e62028875"
+  },
+  {
+   "out": "third_party/elephant/Source/Android/JRSMemory_ThreadLocks_Android.cpp",
+   "source": "elephant",
+   "member": "Source/Android/JRSMemory_ThreadLocks_Android.cpp",
+   "sha256": "6e20a71e432efd8e7631a6c6b563cd0fc20ac558c348c47c111516454dfaf97a"
+  },
+  {
+   "out": "third_party/elephant/Source/Android/JRSMemory_Timer_Android.cpp",
+   "source": "elephant",
+   "member": "Source/Android/JRSMemory_Timer_Android.cpp",
+   "sha256": "4d6e841d2949712f533f95785d76bb64f2e7c78371da4f5a333a90afc852c994"
+  },
+  {
+   "out": "third_party/elephant/Source/Android/JRSThread_Android.cpp",
+   "source": "elephant",
+   "member": "Source/Android/JRSThread_Android.cpp",
+   "sha256": "0947275c6f451cfd7bcf428a62939d05f6595f265e91c831a3e2e024275aee78"
   }
  ]
 }

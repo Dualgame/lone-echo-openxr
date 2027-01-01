@@ -20,14 +20,14 @@ public:
     };
     struct SNode {
         volatile UIndex next;
-        long count;
+        RAD_LONG count;
         unsigned int padding;
         T value;
     };
     SNode *data;
     unsigned __int64 datacount;
     volatile UIndex free;
-    volatile long allocations;
+    volatile RAD_LONG allocations;
     unsigned int padding;
 
 protected:

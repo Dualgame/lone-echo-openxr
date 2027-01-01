@@ -62,7 +62,7 @@ public:
     ::NRadEngine::SCompactPoolHandle hcomp;
     float prevgyps;
     ::NRadEngine::SPad<4> padding;
-    volatile long gypsthisupdate;
+    volatile RAD_LONG gypsthisupdate;
     SR14RadiationShieldsCI();
     int SaveLoad(::NRadEngine::CGameSaveStream &, ::NRadEngine::CComponentSystem &, ::NRadEngine::SCompactPoolHandle);
 };

@@ -1,4 +1,4 @@
-# Checks that need no compiler and no secret. Runs for pull requests, forks included.
+# Checks that need no secret. Runs for pull requests, forks included.
 name: checks
 on:
   pull_request:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   checks:
     runs-on: windows-2022          # its tar reads the .rar file of one download
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -18,3 +18,5 @@ jobs:
         run: python tools/check_repo.py
       - name: Download and patch the open-source dependencies
         run: python tools/build.py fetch
+      - name: Build the converters
+        run: python tools/convert.py tools

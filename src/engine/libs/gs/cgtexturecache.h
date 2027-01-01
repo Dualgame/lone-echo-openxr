@@ -115,7 +115,7 @@ struct SStreamingTextureData {
 public:
     ::NRadEngine::CGTextureResource * resource;
     ::NRadEngine::SDeviceTextureReplaceDesc replacedesc;
-    long streamingmipcount;
+    RAD_LONG streamingmipcount;
     ::NRadEngine::SPad<4> padding;
     __int64 file;
     volatile unsigned __int64 * dmalabel;

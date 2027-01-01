@@ -1,3 +1,7 @@
+#ifdef LEQ_ANDROID
+#include "leq_lod.h"
+#include "leq_simplify.h"
+#endif
 #include "gs/cgstaticinstanceresource.h"
 #include "essentials/cstream.h"
 #include "containers/ctable.h"
@@ -22,6 +26,9 @@ namespace NRadEngine {
 namespace NRadEngine {
 void CGStaticInstanceResource::Reset()
 {
+#ifdef LEQ_ANDROID
+    ::NLeq::LevelsFree(&data);
+#endif
     for (unsigned __int64 i = 0; i < vertexbuffers.Used(); ++i)
         vertexbuffers[i].Shutdown(Name());
     for (unsigned __int64 i = 0; i < indexbuffers.Used(); ++i)
@@ -64,6 +71,9 @@ int CGStaticInstanceResource::Load(SResourceLoadContext &context)
         vb.Initialize(vbsize, 0, 0, Name(), vbmem, 1, CMemoryContext::Gpu());
     }
 
+#ifdef LEQ_ANDROID
+    ::NLeq::LevelsLoad(data, gpumem);
+#endif
     const unsigned __int64 numib = data.meshlist.indexbuffers.Used();
     indexbuffers.Grow(nullptr, numib);
     for (unsigned __int64 i = 0; i < numib; ++i) {
@@ -71,8 +81,17 @@ int CGStaticInstanceResource::Load(SResourceLoadContext &context)
         char *ibmem = gpumem + ibdata.offset;
         const CGRawIndexBuffer::EIndexSize ibtype = static_cast<CGRawIndexBuffer::EIndexSize>(ibdata.indexsize);
         CGRawIndexBuffer &ib = indexbuffers[i];
+#ifdef LEQ_ANDROID
+        unsigned int count = ibdata.numindices;
+        const void *indices = ::NLeq::LevelsIndices(&data, ibdata.indexsize, i, ibmem, count);
+        ib.Initialize(ibtype, count, 0, Name(), (void *)indices, 1, CMemoryContext::Gpu());
+        const_cast<CGIndexBufferData &>(ibdata).numindices = count;
+    }
+    ::NLeq::LevelsLoaded(&data);
+#else
         ib.Initialize(ibtype, ibdata.numindices, 0, Name(), ibmem, 1, CMemoryContext::Gpu());
     }
+#endif
 
     const unsigned __int64 nummorphbuffers = data.meshlist.morphbuffers.Used();
     morphbuffers.Grow(nullptr, nummorphbuffers);
@@ -105,10 +124,24 @@ int CGStaticInstanceResource::Load(SResourceLoadContext &context)
         bufferinit.dynamic = 0;
         bufferinit.attach = 1;
         bufferinit.name = "Static Instance Offsets Buffer";
+#ifdef LEQ_ANDROID
+        NLeq::KeepLastLods(data.lod.lodfadeslopeoffs.Get(), data.lod.nodelookup, data.lod.totalnumlods, data.lod.nodes.Used());
+        const unsigned __int64 step = LeqViewStep(bufferinit.stride);
+        CSimpleTable<SGStaticInstanceTypeData> spaced;  // the records with the space between them that the views need
+        spaced.Init(nummeshes * step, 0, &CMemoryContext::System());
+        spaced.SetUsed(nummeshes * step);
+        for (unsigned __int64 meshidx = 0; meshidx < nummeshes; ++meshidx)
+            CMemory::Copy(&spaced[meshidx * step], (const char *)bufferinit.data + meshidx * bufferinit.stride, bufferinit.stride);
+        bufferinit.numelements = nummeshes * step;
+        bufferinit.data = spaced.Get();
+        bufferinit.attach = 0;
+#else
+        const unsigned __int64 step = 1;
+#endif
         offsetbuffer.Initialize(bufferinit, CMemoryContext::Gpu());
         offsetbufferviews.Grow(nullptr, nummeshes);
         for (unsigned __int64 meshidx = 0; meshidx < nummeshes; ++meshidx)
-            offsetbufferviews[meshidx] = offsetbuffer.CreateSubView(meshidx, 1);
+            offsetbufferviews[meshidx] = offsetbuffer.CreateSubView(meshidx * step, 1);
     }
 
     if (data.instancedatasize > 0) {

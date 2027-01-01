@@ -45,18 +45,18 @@ public:
     static void DestroySemaphore(unsigned __int64 &);
     static void WaitOnSemaphore(unsigned __int64 &);
     static void SignalSemaphore(unsigned __int64 &);
-    static unsigned int AtomicUpdateVariable32(volatile long *, int, int);
+    static unsigned int AtomicUpdateVariable32(volatile RAD_LONG *, int, int);
     static unsigned int AtomicUpdateVariable64(volatile __int64 *var, __int64 compare, __int64 newval);
     static unsigned int AtomicUpdatePointer(void *volatile *, void *, void *);
-    static long AtomicAddVariable32(volatile long *, int);
+    static RAD_LONG AtomicAddVariable32(volatile RAD_LONG *, int);
     static __int64 AtomicAddVariable64(volatile __int64 *, __int64);
-    static long AtomicOrVariable32(volatile long *, int);
+    static RAD_LONG AtomicOrVariable32(volatile RAD_LONG *, int);
     static __int64 AtomicOrVariable64(volatile __int64 *, __int64);
-    static long AtomicAndVariable32(volatile long *, int);
+    static RAD_LONG AtomicAndVariable32(volatile RAD_LONG *, int);
     static __int64 AtomicAndVariable64(volatile __int64 *, __int64);
-    static long AtomicIncrementVariable32(volatile long *);
+    static RAD_LONG AtomicIncrementVariable32(volatile RAD_LONG *);
     static __int64 AtomicIncrementVariable64(volatile __int64 *);
-    static long AtomicDecrementVariable32(volatile long *);
+    static RAD_LONG AtomicDecrementVariable32(volatile RAD_LONG *);
     static __int64 AtomicDecrementVariable64(volatile __int64 *);
     static void AtomicAddReal(volatile float *, float);
     static void GenerateThread(unsigned __int64 &, unsigned __int64 &, __int64 (*)(void *), void *, const char *, unsigned __int64);
@@ -81,12 +81,12 @@ static_assert(sizeof(::NRadEngine::CSysThread) == 1, "sizeof NRadEngine::CSysThr
 #include "essentials/utils.h"
 namespace NRadEngine {
 inline void CSysThread::AtomicAddReal(volatile float *var, float value) {
-    volatile long *intvar = (volatile long *)var;
-    long oldint, newint;
+    volatile RAD_LONG *intvar = (volatile RAD_LONG *)var;
+    RAD_LONG oldint, newint;
     do {
         float curvar = *var;
-        oldint = bitcast_<long>(curvar);
-        newint = bitcast_<long>(curvar + value);
+        oldint = bitcast_<RAD_LONG>(curvar);
+        newint = bitcast_<RAD_LONG>(curvar + value);
     } while (!AtomicUpdateVariable32(intvar, oldint, newint));
 }
 }

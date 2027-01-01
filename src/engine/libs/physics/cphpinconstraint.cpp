@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "physics/cphpinconstraint.h"
 #include "numerics/c3vector.h"
 #include "numerics/cmath.h"
@@ -144,8 +147,13 @@ void CPhPinConstraint::ShapeMatchBody(CPhBody *body, const CTable<C3Vector> &off
         C3Vector offset = CQuaternion::Transform(offsets[i], q);
         C3Vector delta = (offset + com - body->particles[i].p) * k;
         CPhParticleX &px = body->pclextras[i];
+#ifdef LEQ_ANDROID
+        for (unsigned int tries = 0; !px.mutex.Lock();)
+            ::NLeq::WaitABit(tries);
+#else
         while (!px.mutex.Lock()) {
         }
+#endif
         px.pan += 1.0f;
         px.pa += delta;
         px.mutex.Unlock();

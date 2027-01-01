@@ -65,6 +65,11 @@ public:
     void Apply(::NRadEngine::SGThreadContext &) const;
     const ::NRadEngine::SGDepthStencilState & State() const;
     const ::NRadEngine::SGDepthStencilStateDesc & StateDesc() const;
+#ifndef LEQ_ANDROID  // the Vulkan twins (leq_backend.h)
+    void Initialize_Vk(const ::NRadEngine::SGDepthStencilStateDesc &);
+    void Shutdown_Vk();
+    void Apply_Vk(::NRadEngine::SGThreadContext &) const;
+#endif
 };
 }
 static_assert(sizeof(::NRadEngine::CGDepthStencilState) == 72, "sizeof NRadEngine::CGDepthStencilState");

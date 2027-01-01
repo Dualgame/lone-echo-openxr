@@ -4,6 +4,7 @@
 #include "gs/cgs_win_xb1.h"
 #include <d3d11.h>
 #include "engine/libs/gs/cgtables_win7.h"
+#include "gs/leq_backend.h"
 
 namespace NRadEngine {
     extern CGSContext gContext;
@@ -11,6 +12,7 @@ namespace NRadEngine {
 
 void NRadEngine::CGDepthStencilState::Initialize(const NRadEngine::SGDepthStencilStateDesc &statedesc_)
 {
+    LEQ_TO_VK(Initialize_Vk(statedesc_));
     statedesc = statedesc_;
 
     if (statedesc.stencilmode == SGDepthStencilStateDesc::eStencilOneSided)
@@ -52,12 +54,14 @@ void NRadEngine::CGDepthStencilState::Initialize(const NRadEngine::SGDepthStenci
 namespace NRadEngine {
 void CGDepthStencilState::Shutdown()
 {
+    LEQ_TO_VK(Shutdown_Vk());
     if (dsstate.data)
         dsstate.data->Release();
     dsstate.data = 0;
 }
 void CGDepthStencilState::Apply(SGThreadContext &context) const
 {
+    LEQ_TO_VK(Apply_Vk(context));
     context.data->OMSetDepthStencilState(dsstate.data, dsstate.stencilref);
 }
 }

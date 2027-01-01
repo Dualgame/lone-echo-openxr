@@ -135,7 +135,7 @@ unsigned __int64 CSysGamePadWin::CountXInputGamepads()
     unsigned __int64 xicount = 0;
     __try {
         for (unsigned __int64 i = 0; i < kMaxXInputPorts; ++i) {
-            devices[i].guid.Data1 = (unsigned long)i;
+            devices[i].guid.Data1 = (unsigned RAD_LONG)i;
             XINPUT_CAPABILITIES caps;
             if (XInputGetCapabilities) {
                 DWORD result = XInputGetCapabilities((DWORD)i, 0, &caps);

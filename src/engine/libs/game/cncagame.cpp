@@ -413,6 +413,9 @@ int CncaGame::ShutdownEngine() {
 
 namespace NRadEngine {
 int CncaGame::InitFactories() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("init factories");
+#endif
     CComponentResources::InstallFactories();
     CGameResources::InstallFactories();
     CComponentSystems::InstallFactories();
@@ -493,6 +496,9 @@ namespace NRadEngine {
 void InstallComponentScriptNodeBindings();
 
 int CncaGame::InitScriptNodes() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("init script nodes");
+#endif
     InstallComponentScriptNodeBindings();
     return 0;
 }
@@ -558,6 +564,9 @@ int CncaGame::InitComponentPriorities() {
 
 namespace NRadEngine {
 int CncaGame::InitCreateGamespaces() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("init game spaces");
+#endif
     gamespaceinit.Setup(CMemParmsT<unsigned __int64>(32, 0));
     gamespaceshutdown.Setup(CMemParmsT<unsigned __int64>(32, 0));
     gamespaces.Setup(CMemParmsT<unsigned __int64>(32, 0));
@@ -613,6 +622,9 @@ int CncaGame::ShutdownGamespaces() {
 
 namespace NRadEngine {
 int CncaGame::InitUI() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("init user interface");
+#endif
     ui2.Initialize();
     RAD_RETURN_ON_ERROR(ui2.LoadFonts("engine/core/json/config/ui_font_config.json"));
     return 0;
@@ -672,6 +684,9 @@ void CncaGame::RunLoop() {
     CTimer timer;
     while (!engine->ShouldExit()) {
         timer.RememberMicroSeconds();
+#ifdef LEQ_ANDROID
+        ::NLeq::ProfFrame();
+#endif
         UpdateSaveLoad();
         if (!UpdateGameSpaceShutdown())
             UpdateGameSpaceInit();
@@ -699,6 +714,9 @@ void CncaGame::UpdateReset() {
 
 namespace NRadEngine {
 void CncaGame::UpdateSaveLoad() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("save and load");
+#endif
     if (flags.True(0x100) || flags.True(0x200))
         return;
 
@@ -738,6 +756,10 @@ namespace NRadEngine {
 unsigned int CncaGame::UpdateGameSpaceShutdown() {
     if (gamespaceshutdown.Used() == 0)
         return 0;
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("level unload");
+    ::NLeq::CProfLoad loading;
+#endif
     CSystemAllocatorSelect allocsel_;
     SetAllInvokeImmediate();
     unsigned int ranfiber = 0;
@@ -763,6 +785,10 @@ namespace NRadEngine {
 unsigned int CncaGame::UpdateGameSpaceInit() {
     if (!gamespaceinit.Used() && flags.False(0x20))
         return 0;
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("level load");
+    ::NLeq::CProfLoad loading;
+#endif
     CSystemAllocatorSelect allocsel_;
     SetAllInvokeImmediate();
     unsigned int preloadinglevelarchives = 0;
@@ -891,6 +917,9 @@ void CncaGame::UpdateEngine(unsigned __int64 type) {
 
 namespace NRadEngine {
 void CncaGame::UpdateSceneGraph(unsigned __int64 phase) {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("simulation");
+#endif
     if (phase == 0) CGlobal<CEngine, 0>::Instance()->SimulationBefore();
     else if (phase == 1) CGlobal<CEngine, 0>::Instance()->Simulation();
     else if (phase == 2) { CGlobal<CEngine, 0>::Instance()->FlattenSceneGraph(); CGlobal<CEngine, 0>::Instance()->SimulationAfter(); }
@@ -900,6 +929,9 @@ void CncaGame::UpdateSceneGraph(unsigned __int64 phase) {
 namespace NRadEngine {
 
 void CncaGame::UpdateCameras(unsigned __int64 type) {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("cameras");
+#endif
     if (type == 2) {
         prevcamera = CameraTransform();
         CGlobal<CEngine> engine(0);
@@ -922,6 +954,9 @@ void CncaGame::UpdateCameras(unsigned __int64 type) {
 
 namespace NRadEngine {
 void CncaGame::UpdateGameSpaces(unsigned __int64 type) {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("game spaces");
+#endif
     CTaskKernel &kernel = CThreadData<CTaskKernel, 0>::Instance_();
     CTaskScheduler &scheduler = kernel.Scheduler();
     if (type == 0 || type == 3)
@@ -961,6 +996,9 @@ void CncaGame::UpdateGameSpaces(unsigned __int64 type) {
 
 namespace NRadEngine {
 void CncaGame::UpdateGame(unsigned __int64) {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("deferred methods");
+#endif
     methodqueue.InvokeMethods();
 }
 }
@@ -982,6 +1020,9 @@ void CncaGame::UpdatePause(unsigned __int64 type) {
 
 namespace NRadEngine {
 void CncaGame::UpdateUI(unsigned __int64 type) {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("user interface");
+#endif
     if (type == 1)
         ui2.Update();
 }
@@ -1026,6 +1067,9 @@ void CncaGame::UpdateEndTranslation() {
 
 namespace NRadEngine {
 void CncaGame::ExclusiveUpdateGameSpaces() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("exclusive update");
+#endif
     SetAllInvokeImmediate();
     CTempArray<CncaGameSpace *, 0> updategamespaces(gamespaces.Used());
     for (unsigned __int64 i = 0; i < gamespaces.Used(); ++i)
@@ -1040,6 +1084,9 @@ void CncaGame::ExclusiveUpdateGameSpaces() {
 
 namespace NRadEngine {
 void CncaGame::ExclusiveUpdateGame() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("exclusive update game");
+#endif
     SGameExclusiveUpdate update;
     while (exclusiveupdatequeue.Dequeue(update))
         update.proxy(update.self);
@@ -1085,6 +1132,9 @@ void CncaGame::ClearAllInvokeImmediate() {
 
 namespace NRadEngine {
 void CncaGame::Render() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("render");
+#endif
     CGlobal<CEngine> engine(0);
     if (flags.False(0x100000000)) {
         engine->RenderBefore();

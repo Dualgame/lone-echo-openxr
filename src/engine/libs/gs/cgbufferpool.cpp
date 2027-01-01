@@ -146,6 +146,10 @@ void CGBufferPool::Shutdown()
 
 namespace NRadEngine {
 CGBufferedMemHandle *CGBufferPool::RequestMemory(unsigned __int64 numelements) {
+#ifdef LEQ_ANDROID
+    const unsigned __int64 step = LeqViewStep(elementstride);  // all sizes are multiples, so that every handle begins at one
+    numelements = (numelements + step - 1) / step * step;
+#endif
     SMemRecord record;
     record.firstelement = (unsigned __int64)-1;
     record.numelements = numelements;

@@ -1,12 +1,16 @@
+#ifdef LEQ_ANDROID
+#include "leq_win.h"
+#endif
 #include "gs/cgs_win_xb1.h"
 #include "engine/libs/numerics/srbftypes.h"
 #include "gs/cgs.h"
 #include "numerics/cquad.h"
 #include <d3d11.h>
 #include "engine/libs/gs/cgresourcetracker.h"
+#include "gs/leq_backend.h"
 
 namespace NRadEngine {
-const char* DxLookupError(long result)
+const char* DxLookupError(RAD_LONG result)
 {
     if (result == 0x876086f) return "D3DOK_NOAUTOGEN";
     if (result == 0x88760821) return "D3DERR_CONFLICTINGRENDERSTATE";
@@ -59,7 +63,7 @@ const char* DxLookupError(long result)
 }
 
 namespace NRadEngine {
-void CGS::GpuYield() {}
+void CGS::GpuYield() { LEQ_TO_VK(GpuYield_Vk()); }
 }
 
 namespace NRadEngine {
@@ -67,6 +71,7 @@ extern CGSContext gContext;
 
 unsigned int NRadEngine::CGS::DisplayIndexFromRectangle(const NRadEngine::CQuad & extents)
 {
+    LEQ_TO_VK(DisplayIndexFromRectangle_Vk(extents));
     unsigned int displayidx = 0xffffffffu;
     RECT rect;
     rect.left = (LONG)extents.l.x;
@@ -93,6 +98,6 @@ unsigned int NRadEngine::CGS::DisplayIndexFromRectangle(const NRadEngine::CQuad 
 }
 
 extern "C" {
-__declspec(dllexport) unsigned long AmdPowerXpressRequestHighPerformance = 1;
-__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+__declspec(dllexport) unsigned RAD_LONG AmdPowerXpressRequestHighPerformance = 1;
+__declspec(dllexport) unsigned RAD_LONG NvOptimusEnablement = 1;
 }

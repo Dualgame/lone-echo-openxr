@@ -96,6 +96,15 @@ int CUI2::AddFont(CSymbol64 assetname, CSymbol64 fontname, CSymbol64 stylename, 
     RAD_RETURN_ON_ERROR(fontcache.AddFont(assetname, fontname, stylename, languageid));
     return 0;
 }
+}
+#ifdef LEQ_ANDROID
+// see leq_font.h
+namespace NRadEngine { unsigned __int64 ActiveLanguage(); }  // ctranslatetext.cpp
+#define LEQ_FONT_NEEDED(language) && ActiveLanguage() == language
+#else
+#define LEQ_FONT_NEEDED(language)
+#endif
+namespace NRadEngine {
 int CUI2::LoadFonts(const char *jsonpath) {
     CJson json;
     RAD_RETURN_ON_ERROR(CJson::LoadFromSourceDb(json, jsonpath));
@@ -105,13 +114,13 @@ int CUI2::LoadFonts(const char *jsonpath) {
         CSymbol64 stylename = json.Symbol(MakeTStrPrintF<512>("fonts[%llu]|stylename", i).Ascii(), kEmptySymbol, 0);
         RAD_RETURN_ON_ERROR(AddFont(assetname, fontname, stylename, 0));
         CSymbol64 japaneseasset = json.Symbol(MakeTStrPrintF<512>("fonts[%llu]|japaneseasset", i).Ascii(), kEmptySymbol, 0);
-        if (japaneseasset != kEmptySymbol)
+        if (japaneseasset != kEmptySymbol LEQ_FONT_NEEDED(0x12))
             RAD_RETURN_ON_ERROR(AddFont(japaneseasset, fontname, stylename, 0x12));
         CSymbol64 koreanasset = json.Symbol(MakeTStrPrintF<512>("fonts[%llu]|koreanasset", i).Ascii(), kEmptySymbol, 0);
-        if (koreanasset != kEmptySymbol)
+        if (koreanasset != kEmptySymbol LEQ_FONT_NEEDED(0x13))
             RAD_RETURN_ON_ERROR(AddFont(koreanasset, fontname, stylename, 0x13));
         CSymbol64 chinesesimplified = json.Symbol(MakeTStrPrintF<512>("fonts[%llu]|chinesesimplifiedasset", i).Ascii(), kEmptySymbol, 0);
-        if (chinesesimplified != kEmptySymbol)
+        if (chinesesimplified != kEmptySymbol LEQ_FONT_NEEDED(0x14))
             RAD_RETURN_ON_ERROR(AddFont(chinesesimplified, fontname, stylename, 0x14));
     }
     return 0;

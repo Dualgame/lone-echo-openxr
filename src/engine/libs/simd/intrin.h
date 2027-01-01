@@ -7,7 +7,7 @@ enum ECPUExtensions : int { eSSE = 1, eSSE2 = 2, eSSE3 = 4, eSSE4_1 = 8, eSSE4_2
 #include <intrin.h>
 namespace NRadEngine {
 __forceinline int LastBitSet(unsigned int v) {
-    unsigned long index;
+    unsigned RAD_LONG index;
     if (!_BitScanReverse(&index, v))
         return -1;
     return (int)index;
@@ -16,7 +16,7 @@ __forceinline int LastBitSet(unsigned int v) {
 
 namespace NRadEngine {
 __forceinline int FirstBitSet(unsigned int v) {
-    unsigned long index;
+    unsigned RAD_LONG index;
     if (!_BitScanForward(&index, v))
         return -1;
     return (int)index;
@@ -25,6 +25,9 @@ __forceinline int FirstBitSet(unsigned int v) {
 
 namespace NRadEngine {
 inline unsigned int QueryCPUExtensions() {
+#ifdef LEQ_ANDROID
+    return eSSE | eSSE2 | eSSE3 | eSSE4_1 | eSSE4_2;  // sse2neon covers these; no AVX path on arm64
+#else
     unsigned ret=0;
     int cpuinfo[4];
     __cpuid(cpuinfo,0);
@@ -45,5 +48,6 @@ inline unsigned int QueryCPUExtensions() {
         }
     }
     return ret;
+#endif
 }
 }

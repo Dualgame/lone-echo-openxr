@@ -1,3 +1,7 @@
+#ifdef LEQ_ANDROID
+#include "leq_test.h"
+#include <sys/system_properties.h>
+#endif
 #include "engine/libs/gs/cgresourcetracker.h"
 #include "engine/libs/gs/compute/cgcomputelighting.h"
 #include "engine/libs/gs/cgshadowmappool.h"
@@ -325,6 +329,20 @@ void CGRenderPassPrepass::RenderMultiResMask(SGThreadContext &context)
     multiresmaskcb.ConstantBufferBind(context, 0x11);
 
     const CGBuffer &ib = CGlobal<CGEngineResources>::Instance()->MultiResMaskIB();
+#ifdef LEQ_ANDROID
+    // Leave the edges shaded. Clamping a reconstruction tap to a skipped texel reads the clear colour.
+    const C2iVector size = ::NLeq::gRim && !CGRenderConfig::MSAAEnabled()
+        ? CGRenderConfig::ViewportSize(0, CGlobal<CGRenderTargetManager>(nullptr)->DisplaySize()) : C2iVector(0);
+    const unsigned rim = ::NLeq::RimWidth(size.x, size.y);
+    if (rim) {
+        for (unsigned eye = 0; eye < 2; ++eye) {
+            const unsigned x = eye * (size.x / 2);
+            CGRawInterface::SetScissor(context, x + rim, rim, size.x / 2 - 2 * rim, size.y - 2 * rim);
+            CGRawInterface::DrawIndexed(context, (unsigned int)ib.NumElements(), ib.IndexBuffer(), ib.Stride(), 0);
+        }
+        CGRawInterface::SetScissor(context, 0, 0, size.x, size.y);
+    } else
+#endif
     CGRawInterface::DrawIndexed(context, (unsigned int)ib.NumElements(), ib.IndexBuffer(), ib.Stride(), 0);
 
     CGRawInterface::UnbindIAResources(context);
@@ -549,6 +567,9 @@ void CGRenderPassPrepass::Render(const CGRenderer &renderer, SGThreadContext &co
     CGRawInterface::SetRasterizerState(context, eRSBackFaceCull, 0);
     CGRawInterface::SetBlendMode(context, eBlendOpaque);
     context.InvalidateCachedState();
+#ifdef LEQ_ANDROID
+    if (!::NLeq::gNoPrepass)
+#endif
     renderer.RenderDrawData<CGDrawData>(context, CGRenderPool::ePrepass, viewportidx);
     renderer.RenderDrawData<CGDrawData>(context, CGRenderPool::eAlphaTestPrepass, viewportidx);
     CGRawInterface::SetRasterizerState(context, eRSNoCull, 0);
@@ -1310,6 +1331,11 @@ CGRenderPassMain::CGRenderPassMain(const CPresenceInit &init)
     rtstate.depthtarget = kDefaultDepth;
     rtstate.flags.SetTo(1, enableprepass);
     rtstate.flags.SetTo(2, enableprepass);
+#ifdef LEQ_ANDROID
+    char writable[PROP_VALUE_MAX];
+    if (__system_property_get("debug.leq.depthwrite", writable) > 0 && writable[0] == '1')  // for "set noprepass 1": the depth buffer is bound read-only otherwise
+        rtstate.flags.Clear(3);
+#endif
     rtstate.flags.Set(0x100);
     rtstate.syncflags.Clear(0x100);
     rtstate.syncflags.Clear(0x200);
@@ -1454,7 +1480,26 @@ void CGRenderPassMain::Render(const CGRenderer &renderer, SGThreadContext &conte
     CGRawInterface::SetDepthStencilState(context, enableprepass ? depthequalds : eDSDepthWrite);
     CGRawInterface::SetBlendMode(context, eBlendOpaque);
     context.InvalidateCachedState();
+#ifdef LEQ_ANDROID
+    if (enableprepass && ::NLeq::gNoPrepass) {  // measurement only: the depth copy, light shafts and soft particles miss these meshes
+        static const unsigned int writeds = [] {
+            SGDepthStencilStateDesc desc = CGRawInterface::GetDepthStencilStateDesc(eDSDepthWrite);
+            desc.readmask = 1;
+            desc.writemask = 0;
+            desc.stencilref = 0;
+            desc.stencilmode = SGDepthStencilStateDesc::eStencilOneSided;
+            desc.frontstencilstate.func = SGStencilStateDesc::eEqual;
+            desc.frontstencilstate.passop = SGStencilStateDesc::eKeep;
+            return CGRawInterface::AddDepthStencilState(desc);
+        }();
+        CGRawInterface::SetDepthStencilState(context, writeds);
+    } else if (enableprepass && ::NLeq::gLessEqual)  // the Adreno does no coarse depth test (LRZ) for "equal"; alpha-tested meshes need it, their prepass has holes
+        CGRawInterface::SetDepthStencilState(context, ::NLeq::gLessEqual == 2 ? (unsigned int)eDSDepthTest : depthtestds);
     renderer.RenderDrawData<CGDrawData>(context, CGRenderPool::eForwardOpaques, viewportidx);
+    CGRawInterface::SetDepthStencilState(context, enableprepass ? depthequalds : eDSDepthWrite);
+#else
+    renderer.RenderDrawData<CGDrawData>(context, CGRenderPool::eForwardOpaques, viewportidx);
+#endif
     renderer.RenderDrawData<CGDrawData>(context, CGRenderPool::eOpaqueAlphaTested, viewportidx);
     CGRawInterface::SetRasterizerState(context, eRSNoCull, 0);
     renderer.RenderDrawData<CGDynamicDrawData>(context, CGRenderPool::eDynamicForwardOpaques, viewportidx);
@@ -1662,13 +1707,27 @@ void CGRenderPassTransparents::Render(const CGRenderer &renderer, SGThreadContex
     CGRawInterface::SetDepthStencilState(context, nodepthtestds);
     CGRawInterface::SetBlendMode(context, eBlendPremultipledAlpha);
     const unsigned int compositeperm = kMSAAPermutations[CGRenderConfig::MSAAMode()] | 8;
+#ifdef LEQ_ANDROID
+    // The half-size layer is clear unless one of these drew into it; blending it over both eyes cost 0.6 ms at full size
+    static const CGRenderPool::ERenderPool kLowRes[] = {CGRenderPool::eLowResTransparents, CGRenderPool::eLowResParticles, CGRenderPool::eLightShaftFrontFace, CGRenderPool::eAirlightFrontFace,
+                                                        CGRenderPool::eDirAirLight, CGRenderPool::eLightShaftBackFace, CGRenderPool::eAirlightBackFace};
+    unsigned int drawn = ::NLeq::gWholeTargets || CGlobal<CGGPUPSystemRenderer>::Instance()->DrawsLowRes();
+    for (const CGRenderPool::ERenderPool pool : kLowRes)
+        drawn |= renderer.CountDrawData(pool, viewportidx) > 0;
+    if (drawn)
+#endif
     composite.Render(viewportidx, context, compositeperm);
     rendertargets.End(context);
     resolve.Render(renderer, context, asyncctxt, viewportidx);
 
     const unsigned __int64 numrefractions = renderer.CountDrawData(CGRenderPool::eRefractions, viewportidx);
     if (CGRenderConfig::EnableRefraction() && numrefractions > 0) {
+#ifdef LEQ_ANDROID
+        const C2iVector drawn = CGRenderConfig::ViewportSize(viewportidx, CGlobal<CGRenderTargetManager>(nullptr)->DisplaySize());
+        ::NLeq::CopyDrawn(context.data, refractionmap->TextureData().texture.data, resolvemap->TextureData().texture.data, drawn.x, drawn.y);
+#else
         CGRawInterface::CopyTexture(context, refractionmap->TextureData(), resolvemap->TextureData(), 1);
+#endif
         refractionrtstate.Begin(context, viewportidx);
         CGRawInterface::SetRasterizerState(context, eRSBackFaceCull, 0);
         CGRawInterface::SetDepthStencilState(context, eDSDepthTest);
@@ -1859,6 +1918,9 @@ void CGRenderPassViewport::Render(const CGRenderer &renderer, SGThreadContext &c
     CGRawInterface::SetPSSamplers(context, CGRawInterface::LinearClampSampler(), 0);
     displaycb.MapAndSetData(constants);
     displaycb.ConstantBufferBind(context, 0x10);
+#ifdef LEQ_ANDROID
+    if (!vrviewport)
+#endif
     CGRawInterface::Draw(context, 3);
     CGRawInterface::UnbindPSInputs(context, 1);
     rendertargets.End(context);
@@ -2201,10 +2263,37 @@ int CGRenderPassOutlines::Shutdown()
 }
 
 namespace NRadEngine {
+#ifdef LEQ_ANDROID
+// Begin, Render and End are consecutive calls on the same context. An empty
+// mask gives transparent black. Keep that result even after a nonempty frame.
+static thread_local bool skipEmptyOutline;
+static bool EmptyOutline(const CGRenderer &renderer, unsigned __int64 viewportidx) {
+    if (renderer.CountDrawData(CGRenderPool::eOutlines, viewportidx))
+        return false;
+    for (unsigned i = 0; i < 4; ++i)
+        if (renderer.CountDrawData((CGRenderPool::ERenderPool)(CGRenderPool::eOutlinesDepthFail0 + i), viewportidx))
+            return false;
+    return true;
+}
+#endif
 void CGRenderPassOutlines::Begin(const CGRenderer &renderer, SGThreadContext &context, unsigned __int64 viewportidx)
 {
+#ifdef LEQ_ANDROID
+    skipEmptyOutline = false;
+#endif
     if (!CGlobal<CGFullScreenEffectSettings>::Instance()->outline.OutlineEnabled())
         return;
+#ifdef LEQ_ANDROID
+    if (::NLeq::gEmptyOutline && EmptyOutline(renderer, viewportidx)) {
+        CGlobal<CGRenderTargetManager> mgr(nullptr);
+        if (const auto *edge = mgr->FindRenderTexture(kOutlineEdgeTarget)) {
+            CGRawInterface::AliasBarrier(context);
+            CGRawInterface::ClearRenderTarget(context, edge->RenderTarget(), C4Vector(0.0f));
+            skipEmptyOutline = true;
+            return;
+        }
+    }
+#endif
     CGRenderPass::Begin(renderer, context, viewportidx);
 }
 }
@@ -2212,6 +2301,10 @@ void CGRenderPassOutlines::Begin(const CGRenderer &renderer, SGThreadContext &co
 namespace NRadEngine {
 void CGRenderPassOutlines::End(const CGRenderer &renderer, SGThreadContext &context, unsigned __int64 viewportidx)
 {
+#ifdef LEQ_ANDROID
+    if (skipEmptyOutline)
+        return;
+#endif
     if (!CGlobal<CGFullScreenEffectSettings>::Instance()->outline.OutlineEnabled())
         return;
     CGRenderPass::End(renderer, context, viewportidx);
@@ -2220,6 +2313,10 @@ void CGRenderPassOutlines::End(const CGRenderer &renderer, SGThreadContext &cont
 
 namespace NRadEngine {
 void NRadEngine::CGRenderPassOutlines::Render(const NRadEngine::CGRenderer& renderer, NRadEngine::SGThreadContext& context, NRadEngine::CGSComputeContext* asyncctxt, unsigned __int64 vpidx) {
+#ifdef LEQ_ANDROID
+    if (skipEmptyOutline)
+        return;
+#endif
     NRadEngine::CGlobal<NRadEngine::CGFullScreenEffectSettings> settings(0);
     if (!NRadEngine::CMath::FuzzyCmpGT(settings->outline.intensity, 0.0f, 4.76837158203125e-07f)) {
         return;
@@ -2340,6 +2437,17 @@ extern const unsigned int kTMPermutations[];
 void CGRenderPassFullscreenEffects::RenderToneMapping(SGThreadContext &context, unsigned __int64 viewportidx)
 {
     bloomblurcs.Sync(context);
+#ifdef LEQ_ANDROID
+    if (::NLeq::gBloomBorder && viewportidx == 0 && CGRenderConfig::VREnabled() && CGRenderConfig::EnableBloom()) {
+        extern const CSymbol64 kBloom;
+        CGlobal<CGRenderTargetManager> mgr(nullptr);
+        const C2iVector drawn = CGRenderConfig::ViewportSize(0, mgr->DisplaySize());
+        const auto *b = mgr->FindRenderTexture(kBloom);
+        const auto *s = mgr->FindRenderTexture(kRefractionMap);
+        if (b && s)
+            ::NLeq::PadBloom(context.data, b->TextureData().texture.data, s->TextureData().texture.data, drawn.x / 2, drawn.y / 2);
+    }
+#endif
 
     const CGFullScreenEffectSettings &settings = *CGlobal<CGFullScreenEffectSettings>::Instance();
     unsigned int tmpermutation = kTMPermutations[settings.tonemapping.type];

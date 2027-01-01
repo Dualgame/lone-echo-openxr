@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include <sys/system_properties.h>
+#endif
 #include "gs/cgrendertargetmanager.h"
 #include "engine/libs/gs/compute/cgcomputelighting.h"
 #include "gs/cgrendertexture.h"
@@ -258,8 +261,14 @@ int CGRenderTargetManager::Initialize(unsigned __int64 displaywidth_, unsigned _
     vptargetheight = vptargetsize.y;
 
     ETextureFormat mainpassfmt = CGRenderConfig::VREnabled() ? eR11G11B10eFLOAT : eR16G16B16A16eFLOAT;
+#ifdef LEQ_ANDROID
+    char history16[92] = "";  // debug.leq.history16 1: resolve and history in 16 bits a channel, to measure what the rounding of R11G11B10F does to the history
+    const ETextureFormat historyfmt = __system_property_get("debug.leq.history16", history16) > 0 && history16[0] == '1' ? eR16G16B16A16eFLOAT : mainpassfmt;
+#else
+    const ETextureFormat historyfmt = mainpassfmt;
+#endif
     RAD_RETURN_ON_ERROR(CreateTarget(kMainPassMap, mainpassfmt, 1.0f, 1.0f, 1, 0, 1, 0, eRTBucketFastMemVolatileMain, eRTBucketNone, eEQAASamples4x));
-    RAD_RETURN_ON_ERROR(CreateTarget(kResolveMap, mainpassfmt, 1.0f, 1.0f, 1, 1, 0, 0, eRTBucketFastMem, eRTBucketNone, eEQAASamples4x));
+    RAD_RETURN_ON_ERROR(CreateTarget(kResolveMap, historyfmt, 1.0f, 1.0f, 1, 1, 0, 0, eRTBucketFastMem, eRTBucketNone, eEQAASamples4x));
     AddAlias(kResolveMap, kHiResMap, 0);
     if (CGRenderConfig::CanEnableDepthOfField() || CGRenderConfig::CanEnableMotionBlur())
     {
@@ -346,7 +355,7 @@ int CGRenderTargetManager::Initialize(unsigned __int64 displaywidth_, unsigned _
     for (unsigned __int64 i = 0; i < maxviewports; ++i)
     {
         const float size = (i < activeviewports || i < 2) ? 1.0f : 0.01f;
-        RAD_RETURN_ON_ERROR(CreateTarget(kPrevFrameMaps[i], mainpassfmt, size, size, 1, 0, 0, 0, eRTBucketNone, eRTBucketNone, eEQAASamplesDefault));
+        RAD_RETURN_ON_ERROR(CreateTarget(kPrevFrameMaps[i], historyfmt, size, size, 1, 0, 0, 0, eRTBucketNone, eRTBucketNone, eEQAASamplesDefault));
     }
 
     if (!false && CGRenderConfig::CanEnableDepthOfField())

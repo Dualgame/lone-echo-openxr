@@ -3,7 +3,6 @@
 #include <xmmintrin.h>
 #include <stddef.h>
 namespace NRadEngine { enum ENoInit : int; }
-union __m128;
 namespace NRadEngine {
 class CUInt4 {
 public:

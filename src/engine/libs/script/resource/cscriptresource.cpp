@@ -1,3 +1,9 @@
+#ifdef LEQ_BOTH
+#include "engine/libs/script/leq_menu.h"
+#endif
+#ifdef LEQ_ANDROID
+#include "leq_x64.h"
+#endif
 #include "script/resource/cscriptresource.h"
 #include "essentials/cmemorycontext.h"
 #include "essentials/csymbol64.h"
@@ -164,6 +170,9 @@ int CScriptResource::Load(SResourceLoadContext &context)
             return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/script/resource/cscriptresource.cpp", 240, RAD_SYM("RAD:CODE ERROR"), "Failed to load script module");
     }
 
+#ifdef LEQ_BOTH
+    ::NLeq::MenuScript(name, (void *)handle);
+#endif
     void (*setup)(SScriptBindings *) = (void (*)(SScriptBindings *))CSysModule::FindMethod(handle, "setup_bindings");
     if (setup == 0)
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/script/resource/cscriptresource.cpp", 246, RAD_SYM("RAD:CODE ERROR"), "Failed to find script bindings setup");
@@ -177,6 +186,11 @@ int CScriptResource::Load(SResourceLoadContext &context)
     scriptbindings.externalfunctioncall = (void (*)(void *, CSymbol64, CSymbol64, CSymbol64, void *, void *, __int64))SScriptBindings::ExternalFunctionCall;
     scriptbindings.externalfunctionrebind = (void (*)(void *, CSymbol64, CSymbol64, void *, void *, __int64))SScriptBindings::ExternalFunctionRebind;
     setup(&scriptbindings);
+#ifdef LEQ_ANDROID
+    // setup_bindings of an x86-64 script stores x86-64 addresses
+    for (void **slot = (void **)&scriptbindings; slot < (void **)(&scriptbindings + 1); ++slot)
+        *slot = NLeq::X64Native(*slot);
+#endif
     return 0;
 }
 }

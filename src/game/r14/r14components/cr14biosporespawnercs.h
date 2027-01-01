@@ -96,7 +96,7 @@ public:
     ::NRadEngine::C3Vector localpos;
     ::NRadEngine::C3Vector localdir;
     unsigned int numspawned = 0;
-    volatile long numactive = 0;
+    volatile RAD_LONG numactive = 0;
     unsigned int currentmax = 0;
     unsigned int numqueued = 0;
     float spawntimer = 0.0f;

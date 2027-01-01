@@ -25,6 +25,9 @@ public:
     void Reset();
     void SortAscendingUint32();
     void SortDescendingUint32();
+#ifdef LEQ_ANDROID
+    void SortByState();  // for pools whose order does not change the picture
+#endif
     void SortAscendingReal();
     void SortDescendingReal();
     const ::NRadEngine::realuint32 & SortKey(unsigned __int64) const;

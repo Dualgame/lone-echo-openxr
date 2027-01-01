@@ -14,8 +14,8 @@ public:
     void *alg = nullptr;
     void *hash = nullptr;
     void *hsrc = nullptr;
-    unsigned long hashlen = 0;
-    unsigned long objlen = 0;
+    unsigned RAD_LONG hashlen = 0;
+    unsigned RAD_LONG objlen = 0;
     unsigned char *objbuf = nullptr;
 };
 }}
@@ -32,7 +32,7 @@ public:
     void *alg = nullptr;
     void *key = nullptr;
     void *dat = nullptr;
-    unsigned long padmode = 1;
+    unsigned RAD_LONG padmode = 1;
     ::NRadEngine::SPad<4> pad;
     unsigned __int64 blocklen = 0;
 };
@@ -57,7 +57,7 @@ int Random(void *buf, unsigned __int64 len)
     NTSTATUS status = BCryptOpenAlgorithmProvider(&alg, BCRYPT_RNG_ALGORITHM, nullptr, 0);
     if (!BCRYPT_SUCCESS(status))
         return AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 49, kErrorCode, "OpenAlgorithmProvider failed: 0x%08X", status));
-    status = BCryptGenRandom(alg, static_cast<unsigned char *>(buf), static_cast<unsigned long>(len), 0);
+    status = BCryptGenRandom(alg, static_cast<unsigned char *>(buf), static_cast<unsigned RAD_LONG>(len), 0);
     if (!BCRYPT_SUCCESS(status))
         return AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 53, kErrorCode, "GenRandom failed: 0x%08X", status));
     BCryptCloseAlgorithmProvider(alg, 0);
@@ -71,32 +71,32 @@ int HashInternal(const wchar_t *algorithm, const void *input, unsigned __int64 i
     void *alghandle = nullptr;
     CTempArray<unsigned char, 0> hashobj;
     void *hashhandle = nullptr;
-    long status = 0;
+    RAD_LONG status = 0;
     int ret = 0;
     status = BCryptOpenAlgorithmProvider(&alghandle, algorithm, nullptr, secret ? BCRYPT_ALG_HANDLE_HMAC_FLAG : 0);
     if (!BCRYPT_SUCCESS(status)) {
         ret = AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 78, kErrorCode, "OpenAlgorithmProvider failed: 0x%08X", status));
         goto cleanup;
     }
-    unsigned long hashobjlen = 0;
-    unsigned long resultlength = 0;
+    unsigned RAD_LONG hashobjlen = 0;
+    unsigned RAD_LONG resultlength = 0;
     status = BCryptGetProperty(alghandle, BCRYPT_OBJECT_LENGTH, reinterpret_cast<unsigned char *>(&hashobjlen), sizeof(hashobjlen), &resultlength, 0);
     if (status != 0 || resultlength != sizeof(hashobjlen)) {
         ret = AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 89, kErrorCode, "GetProperty (BCRYPT_OBJECT_LENGTH) failed: 0x%08X", status));
         goto cleanup;
     }
     hashobj.Reset(hashobjlen);
-    status = BCryptCreateHash(alghandle, &hashhandle, hashobj.Get(), hashobjlen, static_cast<unsigned char *>(const_cast<void *>(secret)), static_cast<unsigned long>(secretlen), 0);
+    status = BCryptCreateHash(alghandle, &hashhandle, hashobj.Get(), hashobjlen, static_cast<unsigned char *>(const_cast<void *>(secret)), static_cast<unsigned RAD_LONG>(secretlen), 0);
     if (!BCRYPT_SUCCESS(status)) {
         ret = AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 99, kErrorCode, "CreateHash failed: 0x%08X", status));
         goto cleanup;
     }
-    status = BCryptHashData(hashhandle, static_cast<unsigned char *>(const_cast<void *>(input)), static_cast<unsigned long>(inlen), 0);
+    status = BCryptHashData(hashhandle, static_cast<unsigned char *>(const_cast<void *>(input)), static_cast<unsigned RAD_LONG>(inlen), 0);
     if (!BCRYPT_SUCCESS(status)) {
         ret = AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 106, kErrorCode, "HashData failed: 0x%08X", status));
         goto cleanup;
     }
-    status = BCryptFinishHash(hashhandle, static_cast<unsigned char *>(output), static_cast<unsigned long>(outlen), 0);
+    status = BCryptFinishHash(hashhandle, static_cast<unsigned char *>(output), static_cast<unsigned RAD_LONG>(outlen), 0);
     if (!BCRYPT_SUCCESS(status)) {
         ret = AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 113, kErrorCode, "FinishHash failed: 0x%08X", status));
         goto cleanup;
@@ -208,20 +208,20 @@ int CreateHmacProvider(THmacHandle &hnd, EHmacAlgorithm alg, const void *keybuf,
     }
     SHmacProv *prov = RAD_NEW(SHmacProv);
     hnd.raw = prov;
-    long status = BCryptOpenAlgorithmProvider(&prov->alg, algname, 0, BCRYPT_ALG_HANDLE_HMAC_FLAG);
+    RAD_LONG status = BCryptOpenAlgorithmProvider(&prov->alg, algname, 0, BCRYPT_ALG_HANDLE_HMAC_FLAG);
     if (status < 0) {
         DestroyHmacProvider(hnd);
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 299, RAD_SYM("RAD:CODE ERROR"), "OpenAlgorithmProvider failed: 0x%08X", status);
     }
-    unsigned long rlen = 0;
+    unsigned RAD_LONG rlen = 0;
     status = BCryptGetProperty(prov->alg, BCRYPT_HASH_LENGTH, reinterpret_cast<unsigned char *>(&prov->hashlen), sizeof(prov->hashlen), &rlen, 0);
     if (status < 0) {
         DestroyHmacProvider(hnd);
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 308, RAD_SYM("RAD:CODE ERROR"), "GetProperty(hash length) failed: 0x%08X", status);
     }
-    status = BCryptCreateHash(prov->alg, &prov->hash, 0, 0, static_cast<unsigned char *>(const_cast<void *>(keybuf)), static_cast<unsigned long>(keylen), BCRYPT_HASH_REUSABLE_FLAG);
+    status = BCryptCreateHash(prov->alg, &prov->hash, 0, 0, static_cast<unsigned char *>(const_cast<void *>(keybuf)), static_cast<unsigned RAD_LONG>(keylen), BCRYPT_HASH_REUSABLE_FLAG);
     if (status < 0) {
-        status = BCryptCreateHash(prov->alg, &prov->hsrc, 0, 0, static_cast<unsigned char *>(const_cast<void *>(keybuf)), static_cast<unsigned long>(keylen), 0);
+        status = BCryptCreateHash(prov->alg, &prov->hsrc, 0, 0, static_cast<unsigned char *>(const_cast<void *>(keybuf)), static_cast<unsigned RAD_LONG>(keylen), 0);
         if (status < 0) {
         DestroyHmacProvider(hnd);
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 325, RAD_SYM("RAD:CODE ERROR"), "CreateHash failed: 0x%08X", status);
@@ -260,7 +260,7 @@ int UpdateHmac(THmacHandle hnd, const void *buf, unsigned __int64 len)
         if (!BCRYPT_SUCCESS(status))
             return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 389, RAD_SYM("RAD:CODE ERROR"), "DuplicateHash failed: 0x%08X", status);
     }
-    const NTSTATUS status = BCryptHashData(prov->hash, static_cast<unsigned char *>(const_cast<void *>(buf)), static_cast<unsigned long>(len), 0);
+    const NTSTATUS status = BCryptHashData(prov->hash, static_cast<unsigned char *>(const_cast<void *>(buf)), static_cast<unsigned RAD_LONG>(len), 0);
     if (!BCRYPT_SUCCESS(status))
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 392, RAD_SYM("RAD:CODE ERROR"), "HashData failed: 0x%08X", status);
     return 0;
@@ -273,7 +273,7 @@ int FinishHmac(THmacHandle hnd, void *digestbuf, unsigned __int64 digestlen)
     SHmacProv *prov = static_cast<SHmacProv *>(hnd.raw);
     if (!prov)
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 400, RAD_SYM("RAD:CODE ERROR"), "HMAC Provider not initialized");
-    const NTSTATUS status = BCryptFinishHash(prov->hash, static_cast<unsigned char *>(digestbuf), static_cast<unsigned long>(digestlen), 0);
+    const NTSTATUS status = BCryptFinishHash(prov->hash, static_cast<unsigned char *>(digestbuf), static_cast<unsigned RAD_LONG>(digestlen), 0);
     if (!BCRYPT_SUCCESS(status))
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 404, RAD_SYM("RAD:CODE ERROR"), "FinishHash failed: 0x%08X", status);
     if (prov->hsrc) {
@@ -288,12 +288,12 @@ namespace NRadEngine { namespace NRadCrypt {
 int CreateSymCryptor(void *&hnd, const void *secret, unsigned __int64 slen, unsigned int pad)
 {
     CAllocatorSelect mem_(&CMemoryContext::System());
-    unsigned long sz = 0;
+    unsigned RAD_LONG sz = 0;
     hnd = nullptr;
     SSymCrypt *enc = RAD_NEW(SSymCrypt)();
     hnd = enc;
     enc->padmode = pad ? BCRYPT_BLOCK_PADDING : 0;
-    long status = BCryptOpenAlgorithmProvider(&enc->alg, BCRYPT_AES_ALGORITHM, nullptr, 0);
+    RAD_LONG status = BCryptOpenAlgorithmProvider(&enc->alg, BCRYPT_AES_ALGORITHM, nullptr, 0);
     if (status < 0) {
         DestroySymCryptor(hnd);
         return AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 440, kErrorCode, "OpenAlgorithmProvider failed: 0x%08X", status));
@@ -303,13 +303,13 @@ int CreateSymCryptor(void *&hnd, const void *secret, unsigned __int64 slen, unsi
         DestroySymCryptor(hnd);
         return AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 447, kErrorCode, "Set BCRYPT_CHAINING_MODE failed: 0x%08X", status));
     }
-    unsigned long blocklen = 0;
+    unsigned RAD_LONG blocklen = 0;
     status = BCryptGetProperty(enc->alg, BCRYPT_BLOCK_LENGTH, reinterpret_cast<unsigned char *>(&blocklen), sizeof(blocklen), &sz, 0);
     if (status < 0) {
         return AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 454, kErrorCode, "Get BCRYPT_BLOCK_LENGTH failed: 0x%08X", status));
     }
     enc->blocklen = blocklen;
-    unsigned long keylen = 0;
+    unsigned RAD_LONG keylen = 0;
     status = BCryptGetProperty(enc->alg, BCRYPT_OBJECT_LENGTH, reinterpret_cast<unsigned char *>(&keylen), sizeof(keylen), &sz, 0);
     if (status < 0) {
         DestroySymCryptor(hnd);
@@ -317,7 +317,7 @@ int CreateSymCryptor(void *&hnd, const void *secret, unsigned __int64 slen, unsi
     }
     enc->dat = CMemoryContext::Current().Alloc(keylen);
     CMemory::Fill(enc->dat, 0, keylen);
-    status = BCryptGenerateSymmetricKey(enc->alg, &enc->key, static_cast<unsigned char *>(enc->dat), keylen, static_cast<unsigned char *>(const_cast<void *>(secret)), static_cast<unsigned long>(slen), 0);
+    status = BCryptGenerateSymmetricKey(enc->alg, &enc->key, static_cast<unsigned char *>(enc->dat), keylen, static_cast<unsigned char *>(const_cast<void *>(secret)), static_cast<unsigned RAD_LONG>(slen), 0);
     if (status < 0) {
         DestroySymCryptor(hnd);
         return AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 471, kErrorCode, "GenerateSymmetricKey failed: 0x%08X", status));
@@ -344,15 +344,15 @@ int SymCrypt(void *hnd, const void *input, unsigned __int64 inlen, void *output,
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 514, RAD_SYM("RAD:CODE ERROR"), "Symmetric Cryptor not initialized");
     CTempArray<unsigned char, 0> ivtemp(ivlen);
     CMemory::Copy(ivtemp.Get(), iv, ivtemp.Size());
-    long(WINAPI *CryptFn)(void *, unsigned char *, unsigned long, void *, unsigned char *, unsigned long, unsigned char *, unsigned long, unsigned long *, unsigned long) = mode == eEncrypt ? BCryptEncrypt : BCryptDecrypt;
+    RAD_LONG(WINAPI *CryptFn)(void *, unsigned char *, unsigned RAD_LONG, void *, unsigned char *, unsigned RAD_LONG, unsigned char *, unsigned RAD_LONG, unsigned RAD_LONG *, unsigned RAD_LONG) = mode == eEncrypt ? BCryptEncrypt : BCryptDecrypt;
     const char *cryptname = mode == eEncrypt ? "Encrypt" : "Decrypt";
-    unsigned long sizereq;
-    long status = CryptFn(enc->key, static_cast<unsigned char *>(const_cast<void *>(input)), static_cast<unsigned long>(inlen), nullptr, nullptr, static_cast<unsigned long>(ivlen), nullptr, 0, &sizereq, enc->padmode);
+    unsigned RAD_LONG sizereq;
+    RAD_LONG status = CryptFn(enc->key, static_cast<unsigned char *>(const_cast<void *>(input)), static_cast<unsigned RAD_LONG>(inlen), nullptr, nullptr, static_cast<unsigned RAD_LONG>(ivlen), nullptr, 0, &sizereq, enc->padmode);
     if (status < 0)
         return AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 526, kErrorCode, "Get size for %s failed: 0x%08X", cryptname, status));
     if (sizereq > outlen)
         return AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 529, kErrorCode, "Out size %llu too small, need %u", outlen, sizereq));
-    status = CryptFn(enc->key, static_cast<unsigned char *>(const_cast<void *>(input)), static_cast<unsigned long>(inlen), nullptr, ivtemp.Get(), static_cast<unsigned long>(ivlen), static_cast<unsigned char *>(output), static_cast<unsigned long>(outlen), &sizereq, enc->padmode);
+    status = CryptFn(enc->key, static_cast<unsigned char *>(const_cast<void *>(input)), static_cast<unsigned RAD_LONG>(inlen), nullptr, ivtemp.Get(), static_cast<unsigned RAD_LONG>(ivlen), static_cast<unsigned char *>(output), static_cast<unsigned RAD_LONG>(outlen), &sizereq, enc->padmode);
     if (status < 0)
         return AddErrorImpl(CErrMsg(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/crypt/crypt_win_xb1.cpp", 534, kErrorCode, "%s failed: 0x%08X", cryptname, status));
     outlen = sizereq;

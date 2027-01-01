@@ -130,7 +130,7 @@ template <class R> void CDeferredMethodQueue::FulfillPromise(CLinkedList<CFuture
 
 template <class R, class C> struct CDeferredMethodQueue::SFunctor0 {
     C *callee;
-    R (C::*method)();
+    TMethod<R (C::*)()> method;
     CLinkedList<CFutureBase> *promise;
     static void InvokeMethod(CDeferredMethodQueue &queue, char *data);
     static CFuture<R> QueueMethod(CDeferredMethodQueue &queue, C *callee, R (C::*method)());
@@ -158,7 +158,7 @@ template <class R, class C> CFuture<R> CDeferredMethodQueue::SFunctor0<R, C>::Qu
 
 template <class C> struct CDeferredMethodQueue::SFunctor0<void, C> {
     C *callee;
-    void (C::*method)();
+    TMethod<void (C::*)()> method;
     static void InvokeMethod(CDeferredMethodQueue &, char *data);
     static void QueueMethod(CDeferredMethodQueue &queue, C *callee, void (C::*method)());
 };
@@ -178,7 +178,7 @@ template <class C> void CDeferredMethodQueue::SFunctor0<void, C>::QueueMethod(CD
 
 template <class R, class C, class A1> struct CDeferredMethodQueue::SFunctor1 {
     C *callee;
-    R (C::*method)(A1);
+    TMethod<R (C::*)(A1)> method;
     CLinkedList<CFutureBase> *promise;
     A1 arg1;
     static void InvokeMethod(CDeferredMethodQueue &queue, char *data);
@@ -208,7 +208,7 @@ template <class R, class C, class A1> CFuture<R> CDeferredMethodQueue::SFunctor1
 
 template <class C, class A1> struct CDeferredMethodQueue::SFunctor1<void, C, A1> {
     C *callee;
-    void (C::*method)(A1);
+    TMethod<void (C::*)(A1)> method;
     A1 arg1;
     static void InvokeMethod(CDeferredMethodQueue &, char *data);
     static void QueueMethod(CDeferredMethodQueue &queue, C *callee, void (C::*method)(A1), A1 arg1);
@@ -230,7 +230,7 @@ template <class C, class A1> void CDeferredMethodQueue::SFunctor1<void, C, A1>::
 
 template <class R, class C, class A1, class A2> struct CDeferredMethodQueue::SFunctor2 {
     C *callee;
-    R (C::*method)(A1, A2);
+    TMethod<R (C::*)(A1, A2)> method;
     CLinkedList<CFutureBase> *promise;
     A1 arg1;
     A2 arg2;
@@ -262,7 +262,7 @@ template <class R, class C, class A1, class A2> CFuture<R> CDeferredMethodQueue:
 
 template <class C, class A1, class A2> struct CDeferredMethodQueue::SFunctor2<void, C, A1, A2> {
     C *callee;
-    void (C::*method)(A1, A2);
+    TMethod<void (C::*)(A1, A2)> method;
     A1 arg1;
     A2 arg2;
     static void InvokeMethod(CDeferredMethodQueue &, char *data);
@@ -286,7 +286,7 @@ template <class C, class A1, class A2> void CDeferredMethodQueue::SFunctor2<void
 
 template <class R, class C, class A1, class A2, class A3> struct CDeferredMethodQueue::SFunctor3 {
     C *callee;
-    R (C::*method)(A1, A2, A3);
+    TMethod<R (C::*)(A1, A2, A3)> method;
     CLinkedList<CFutureBase> *promise;
     A1 arg1;
     A2 arg2;
@@ -320,7 +320,7 @@ template <class R, class C, class A1, class A2, class A3> CFuture<R> CDeferredMe
 
 template <class C, class A1, class A2, class A3> struct CDeferredMethodQueue::SFunctor3<void, C, A1, A2, A3> {
     C *callee;
-    void (C::*method)(A1, A2, A3);
+    TMethod<void (C::*)(A1, A2, A3)> method;
     A1 arg1;
     A2 arg2;
     A3 arg3;
@@ -346,7 +346,7 @@ template <class C, class A1, class A2, class A3> void CDeferredMethodQueue::SFun
 
 template <class R, class C, class A1, class A2, class A3, class A4> struct CDeferredMethodQueue::SFunctor4 {
     C *callee;
-    R (C::*method)(A1, A2, A3, A4);
+    TMethod<R (C::*)(A1, A2, A3, A4)> method;
     CLinkedList<CFutureBase> *promise;
     A1 arg1;
     A2 arg2;
@@ -382,7 +382,7 @@ template <class R, class C, class A1, class A2, class A3, class A4> CFuture<R> C
 
 template <class C, class A1, class A2, class A3, class A4> struct CDeferredMethodQueue::SFunctor4<void, C, A1, A2, A3, A4> {
     C *callee;
-    void (C::*method)(A1, A2, A3, A4);
+    TMethod<void (C::*)(A1, A2, A3, A4)> method;
     A1 arg1;
     A2 arg2;
     A3 arg3;
@@ -410,7 +410,7 @@ template <class C, class A1, class A2, class A3, class A4> void CDeferredMethodQ
 
 template <class R, class C, class A1, class A2, class A3, class A4, class A5> struct CDeferredMethodQueue::SFunctor5 {
     C *callee;
-    R (C::*method)(A1, A2, A3, A4, A5);
+    TMethod<R (C::*)(A1, A2, A3, A4, A5)> method;
     CLinkedList<CFutureBase> *promise;
     A1 arg1;
     A2 arg2;
@@ -448,7 +448,7 @@ template <class R, class C, class A1, class A2, class A3, class A4, class A5> CF
 
 template <class C, class A1, class A2, class A3, class A4, class A5> struct CDeferredMethodQueue::SFunctor5<void, C, A1, A2, A3, A4, A5> {
     C *callee;
-    void (C::*method)(A1, A2, A3, A4, A5);
+    TMethod<void (C::*)(A1, A2, A3, A4, A5)> method;
     A1 arg1;
     A2 arg2;
     A3 arg3;
@@ -478,7 +478,7 @@ template <class C, class A1, class A2, class A3, class A4, class A5> void CDefer
 
 template <class R, class C, class A1, class A2, class A3, class A4, class A5, class A6> struct CDeferredMethodQueue::SFunctor6 {
     C *callee;
-    R (C::*method)(A1, A2, A3, A4, A5, A6);
+    TMethod<R (C::*)(A1, A2, A3, A4, A5, A6)> method;
     CLinkedList<CFutureBase> *promise;
     A1 arg1;
     A2 arg2;
@@ -518,7 +518,7 @@ template <class R, class C, class A1, class A2, class A3, class A4, class A5, cl
 
 template <class C, class A1, class A2, class A3, class A4, class A5, class A6> struct CDeferredMethodQueue::SFunctor6<void, C, A1, A2, A3, A4, A5, A6> {
     C *callee;
-    void (C::*method)(A1, A2, A3, A4, A5, A6);
+    TMethod<void (C::*)(A1, A2, A3, A4, A5, A6)> method;
     A1 arg1;
     A2 arg2;
     A3 arg3;
@@ -550,7 +550,7 @@ template <class C, class A1, class A2, class A3, class A4, class A5, class A6> v
 
 template <class R, class C, class A1, class A2, class A3, class A4, class A5, class A6, class A7> struct CDeferredMethodQueue::SFunctor7 {
     C *callee;
-    R (C::*method)(A1, A2, A3, A4, A5, A6, A7);
+    TMethod<R (C::*)(A1, A2, A3, A4, A5, A6, A7)> method;
     CLinkedList<CFutureBase> *promise;
     A1 arg1;
     A2 arg2;
@@ -592,7 +592,7 @@ template <class R, class C, class A1, class A2, class A3, class A4, class A5, cl
 
 template <class C, class A1, class A2, class A3, class A4, class A5, class A6, class A7> struct CDeferredMethodQueue::SFunctor7<void, C, A1, A2, A3, A4, A5, A6, A7> {
     C *callee;
-    void (C::*method)(A1, A2, A3, A4, A5, A6, A7);
+    TMethod<void (C::*)(A1, A2, A3, A4, A5, A6, A7)> method;
     A1 arg1;
     A2 arg2;
     A3 arg3;
@@ -626,7 +626,7 @@ template <class C, class A1, class A2, class A3, class A4, class A5, class A6, c
 
 template <class R, class C, class A1, class A2, class A3, class A4, class A5, class A6, class A7, class A8> struct CDeferredMethodQueue::SFunctor8 {
     C *callee;
-    R (C::*method)(A1, A2, A3, A4, A5, A6, A7, A8);
+    TMethod<R (C::*)(A1, A2, A3, A4, A5, A6, A7, A8)> method;
     CLinkedList<CFutureBase> *promise;
     A1 arg1;
     A2 arg2;
@@ -670,7 +670,7 @@ template <class R, class C, class A1, class A2, class A3, class A4, class A5, cl
 
 template <class C, class A1, class A2, class A3, class A4, class A5, class A6, class A7, class A8> struct CDeferredMethodQueue::SFunctor8<void, C, A1, A2, A3, A4, A5, A6, A7, A8> {
     C *callee;
-    void (C::*method)(A1, A2, A3, A4, A5, A6, A7, A8);
+    TMethod<void (C::*)(A1, A2, A3, A4, A5, A6, A7, A8)> method;
     A1 arg1;
     A2 arg2;
     A3 arg3;

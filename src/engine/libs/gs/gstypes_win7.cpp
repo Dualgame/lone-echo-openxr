@@ -6,6 +6,7 @@
 #include "gs/cgdrawdata.h"
 #include "gs/cgrawinterface.h"
 #include "gs/cgrenderconfig.h"
+#include "gs/leq_backend.h"
 #include "engine/libs/essentials/csymbol64.h"
 
 NRadEngine::SGVertexShader::SGVertexShader() : vsbytecode(nullptr), bytecodesize(0), bytecodehash(0xffffffff) {}
@@ -37,8 +38,9 @@ void SGThreadContext::PrepareForRendering(const SGDisplay* display, unsigned int
     data->ClearState();
     CGDrawDataBase::ResetCachedState();
     CGRawInterface::UnbindIAResources(*this);
+#ifndef LEQ_VK  // no window
     const unsigned int enabled = !CGRenderConfig::VREnabled();
-    if (clear && display && enabled) {
+    if (!LeqVulkan() && clear && display && enabled) {
         D3D11_BOX box;
         memset(&box, 0, sizeof(box));
         box.left = 0;
@@ -49,6 +51,7 @@ void SGThreadContext::PrepareForRendering(const SGDisplay* display, unsigned int
         box.back = 1;
         data->CopySubresourceRegion(display->backbuffer, 0, 0, 0, 0, display->dummytex, 0, &box);
     }
+#endif
 }
 }
 

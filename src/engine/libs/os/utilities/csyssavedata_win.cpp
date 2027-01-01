@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "essentials/csymbol64.h"
 #include "containers/cfixedstring.h"
 #include "containers/ctable.h"
@@ -33,7 +36,11 @@ unsigned int CSysSaveData::usersaves;
 static inline CFixedStringT<512> BaseSavePath() {
     CFixedStringT<512> path(CGlobal<CFileTypes>::Instance()->GetLocalDirectory());
     path.Append(CFileSp::PathSeparator());
+#ifdef LEQ_ANDROID
+    path.Append(::NLeq::gTestSaves ? "saves-test" : "saves");
+#else
     path.Append("saves");
+#endif
     path.Append(CFileSp::PathSeparator());
     return path;
 }

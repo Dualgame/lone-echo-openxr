@@ -28,7 +28,7 @@ public:
     ::NRadEngine::CGVertexBuffer vertexbuffer;
     void *vbmem;
     ::NRadEngine::CGRenderCollector * rendercollector;
-    volatile long * barrier;
+    volatile RAD_LONG * barrier;
     ::NRadEngine::C3Vector sortpos;
     ::NRadEngine::SInterpolatedState states[1];
     SParticleRenderSetupTask();
@@ -295,7 +295,7 @@ void CGParticleRenderer::Render(CGRenderCollector &rendercollector, CGParticleSy
     unsigned __int64 size = sizeof(SParticleRenderSetupTask) + (numparticles - 1) * sizeof(SInterpolatedState);
     const unsigned __int64 align = 8;
     void *taskmem = nullptr;
-    volatile long *barrier = nullptr;
+    volatile RAD_LONG *barrier = nullptr;
     const unsigned int usetaskkernel = syncgroup && CThreadData<CTaskKernel, 0>::SlotValid() && CThreadData<CRingBuffer, 0>::SlotValid();
     if (usetaskkernel) {
         CThreadData<CTaskKernel, 0> kernel;

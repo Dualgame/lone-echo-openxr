@@ -1,5 +1,12 @@
+#ifdef LEQ_ANDROID
+#include "leq_draws.h"
+#endif
 #ifndef RAD_ASSERT_LOG
 #define RAD_ASSERT_LOG(cond) do { do { } while (0); } while (0)
+#endif
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#include "leq_test.h"
 #endif
 #include "engine/libs/gs/cgresourcetracker.h"
 #include "gs/cgbuffer.h"
@@ -11,6 +18,7 @@
 #include "os/csysstring.h"
 
 #include "engine/libs/essentials/csymbol64.h"
+#include "gs/leq_backend.h"
 namespace NRadEngine {
 static const CSymbol64 kBufferTypeSymbols[] = {
     RAD_SYM("StructuredBuffer"),
@@ -27,6 +35,7 @@ static const CSymbol64 kBufferTypeSymbols[] = {
 namespace NRadEngine {
 void CGBuffer::CleanupResources()
 {
+    LEQ_TO_VK(CleanupResources_Vk());
     if (!buffer.data)
         return;
     buffer.data->Release();
@@ -43,6 +52,7 @@ namespace NRadEngine {
 extern CGSContext gContext;
 
 void CGBuffer::Initialize(const SGStructuredBufferInit &init, CAllocator &allocator_) {
+    LEQ_TO_VK(Initialize_Vk(init, allocator_));
     flags.SetTo(1, init.dynamic);
     flags.SetTo(0x40, init.lifetime == ePersistent);
     flags.SetTo(4, init.gpuwritable || init.computetarget);
@@ -88,6 +98,10 @@ void CGBuffer::Initialize(const SGStructuredBufferInit &init, CAllocator &alloca
         return;
 
     buffer.data = d3dbuff;
+#ifdef LEQ_ANDROID
+    if (bufferdesc.BindFlags & D3D11_BIND_UNORDERED_ACCESS)
+        NLeq::TestBuffer(d3dbuff, init.name);
+#endif
 
     unsigned int namelen = 0;
     if (init.name)
@@ -118,6 +132,7 @@ void CGBuffer::Initialize(const SGStructuredBufferInit &init, CAllocator &alloca
 namespace NRadEngine {
 
 void CGBuffer::Initialize(const SGTypedBufferInit &init, CAllocator &allocator_) {
+    LEQ_TO_VK(Initialize_Vk(init, allocator_));
     flags.SetTo(1, init.dynamic);
     flags.SetTo(0x40, init.lifetime == ePersistent);
     flags.SetTo(4, init.gpuwritable || init.computetarget);
@@ -161,6 +176,10 @@ void CGBuffer::Initialize(const SGTypedBufferInit &init, CAllocator &allocator_)
         return;
 
     buffer.data = d3dbuff;
+#ifdef LEQ_ANDROID
+    if (bufferdesc.BindFlags & D3D11_BIND_UNORDERED_ACCESS)
+        NLeq::TestBuffer(d3dbuff, init.name);
+#endif
 
     unsigned int namelen = 0;
     if (init.name)
@@ -193,6 +212,7 @@ void CGBuffer::Initialize(const SGTypedBufferInit &init, CAllocator &allocator_)
 
 namespace NRadEngine {
 void CGBuffer::Initialize(const SGByteAddressBufferInit &init, CAllocator &allocator_) {
+    LEQ_TO_VK(Initialize_Vk(init, allocator_));
     flags.SetTo(1, init.dynamic);
     flags.SetTo(0x40, init.lifetime == ePersistent);
     flags.SetTo(4, init.gpuwritable || init.computetarget);
@@ -235,6 +255,10 @@ void CGBuffer::Initialize(const SGByteAddressBufferInit &init, CAllocator &alloc
         return;
 
     buffer.data = d3dbuff;
+#ifdef LEQ_ANDROID
+    if (bufferdesc.BindFlags & D3D11_BIND_UNORDERED_ACCESS)
+        NLeq::TestBuffer(d3dbuff, init.name);
+#endif
 
     unsigned int namelen = 0;
     if (init.name)
@@ -268,6 +292,7 @@ void CGBuffer::Initialize(const SGByteAddressBufferInit &init, CAllocator &alloc
 
 namespace NRadEngine {
 void CGBuffer::Initialize(const SGConstantBufferInit &init, CAllocator &allocator_) {
+    LEQ_TO_VK(Initialize_Vk(init, allocator_));
     flags.SetTo(1, init.dynamic);
     flags.SetTo(0x40, init.lifetime == ePersistent);
     flags.SetTo(4, init.gpuwritable);
@@ -326,6 +351,7 @@ namespace NRadEngine { extern CGSContext gContext; }
 
 void NRadEngine::CGBuffer::Initialize(const NRadEngine::SGVertexBufferInit &init, NRadEngine::CAllocator &allocator)
 {
+    LEQ_TO_VK(Initialize_Vk(init, allocator));
     flags.SetTo(1, init.dynamic);
     flags.SetTo(0x40, init.lifetime == NRadEngine::ePersistent);
     flags.SetTo(4, init.gpuwritable);
@@ -374,6 +400,7 @@ void NRadEngine::CGBuffer::Initialize(const NRadEngine::SGVertexBufferInit &init
 
 void NRadEngine::CGBuffer::Initialize(const NRadEngine::SGIndexBufferInit & init, NRadEngine::CAllocator & allocator)
 {
+    LEQ_TO_VK(Initialize_Vk(init, allocator));
     flags.SetTo(1, init.dynamic);
     flags.SetTo(0x40, init.lifetime == ePersistent);
     flags.SetTo(4, init.gpuwritable);
@@ -428,6 +455,7 @@ void NRadEngine::CGBuffer::Initialize(const NRadEngine::SGIndexBufferInit & init
 namespace NRadEngine {
 void CGBuffer::Shutdown()
 {
+    LEQ_TO_VK(Shutdown_Vk());
     CleanupResources();
     numelements = 0;
     stride = 0;
@@ -439,28 +467,51 @@ void CGBuffer::Shutdown()
 
 namespace NRadEngine {
 void CGBuffer::ConstantBufferBind(SGThreadContext& tc,unsigned flags) const {
+    LEQ_TO_VK(ConstantBufferBind_Vk(tc, flags));
     if(!buffer.data) return;
     ID3D11DeviceContext* context=tc.data;
     ID3D11Buffer* cbuffers[]={buffer.data};
     if((flags&1) && buffer.data!=tc.vscbuffers[cbslot]) {
+#ifdef LEQ_ANDROID
+        if (::NLeq::Inventory()) ::NLeq::DrawBind(context, "cgbuffer_win7.cpp:CGBuffer::ConstantBufferBind", "VS", cbslot,1,cbuffers);
+#endif
         context->VSSetConstantBuffers(cbslot,1,cbuffers);
         tc.vscbuffers[cbslot]=buffer.data;
     }
+#ifdef LEQ_ANDROID
+    if (flags&2 && ::NLeq::Inventory()) ::NLeq::DrawBind(context, "cgbuffer_win7.cpp:CGBuffer::ConstantBufferBind", "HS", cbslot,1,cbuffers);
+#endif
     if(flags&2) context->HSSetConstantBuffers(cbslot,1,cbuffers);
+#ifdef LEQ_ANDROID
+    if (flags&4 && ::NLeq::Inventory()) ::NLeq::DrawBind(context, "cgbuffer_win7.cpp:CGBuffer::ConstantBufferBind", "DS", cbslot,1,cbuffers);
+#endif
     if(flags&4) context->DSSetConstantBuffers(cbslot,1,cbuffers);
+#ifdef LEQ_ANDROID
+    if (flags&8 && ::NLeq::Inventory()) ::NLeq::DrawBind(context, "cgbuffer_win7.cpp:CGBuffer::ConstantBufferBind", "GS", cbslot,1,cbuffers);
+#endif
     if(flags&8) context->GSSetConstantBuffers(cbslot,1,cbuffers);
     if((flags&16) && buffer.data!=tc.pscbuffers[cbslot]) {
+#ifdef LEQ_ANDROID
+        if (::NLeq::Inventory()) ::NLeq::DrawBind(context, "cgbuffer_win7.cpp:CGBuffer::ConstantBufferBind", "PS", cbslot,1,cbuffers);
+#endif
         context->PSSetConstantBuffers(cbslot,1,cbuffers);
         tc.pscbuffers[cbslot]=buffer.data;
     }
+#ifdef LEQ_ANDROID
+    if (flags&32 && ::NLeq::Inventory()) ::NLeq::DrawBind(context, "cgbuffer_win7.cpp:CGBuffer::ConstantBufferBind", "CS", cbslot,1,cbuffers);
+#endif
     if(flags&32) context->CSSetConstantBuffers(cbslot,1,cbuffers);
 }
 }
 
 namespace NRadEngine {
 void CGBuffer::ConstantBufferBind(CGSComputeContext &context) const {
+    LEQ_TO_VK(ConstantBufferBind_Vk(context));
     if (buffer.data) {
         ID3D11Buffer *cbuffers[1] = {buffer.data};
+#ifdef LEQ_ANDROID
+        if (::NLeq::Inventory()) ::NLeq::DrawBind(context.data, "cgbuffer_win7.cpp:CGBuffer::ConstantBufferBind", "CS", cbslot, 1, cbuffers);
+#endif
         context.data->CSSetConstantBuffers(cbslot, 1, cbuffers);
     }
 }
@@ -468,6 +519,7 @@ void CGBuffer::ConstantBufferBind(CGSComputeContext &context) const {
 namespace NRadEngine {
 
 SGBufferInput CGBuffer::CreateSubView(unsigned __int64 firstelement, unsigned __int64 count) const {
+    LEQ_TO_VK(CreateSubView_Vk(firstelement, count));
     RAD_ASSERT_LOG(IsValid());
     RAD_ASSERT_LOG(firstelement < NumElements());
     RAD_ASSERT_LOG(firstelement + count <= NumElements());
@@ -479,6 +531,13 @@ SGBufferInput CGBuffer::CreateSubView(unsigned __int64 firstelement, unsigned __
     srvdesc.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
     srvdesc.Buffer.FirstElement = (unsigned int)firstelement;
     srvdesc.Buffer.NumElements = (unsigned int)count;
+#ifdef LEQ_ANDROID
+    if (firstelement % LeqViewStep(Stride())) {  // the GPU would read from the wrong place without any error
+        static int left = 20;
+        if (left > 0 && left--)
+            NLeq::Log("PROBLEM: view of a buffer at element %llu, stride %u: not at a multiple of 64 bytes", (unsigned long long)firstelement, (unsigned)Stride());
+    }
+#endif
     gContext.device->CreateShaderResourceView(buffer.data, &srvdesc, &d3dview);
 
     SGBufferInput input;
@@ -489,7 +548,11 @@ SGBufferInput CGBuffer::CreateSubView(unsigned __int64 firstelement, unsigned __
 
 namespace NRadEngine {
 void* CGBuffer::Map() {
+    LEQ_TO_VK(Map_Vk());
     D3D11_MAPPED_SUBRESOURCE mapped;
+#ifdef LEQ_ANDROID
+    if (::NLeq::Inventory()) ::NLeq::DrawMap(CGS::MainThreadContextNoLock().data, buffer.data);
+#endif
     CGS::MainThreadContextNoLock().data->Map(buffer.data, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
     return mapped.pData;
 }
@@ -498,12 +561,14 @@ void* CGBuffer::Map() {
 namespace NRadEngine {
 void CGBuffer::Unmap()
 {
+    LEQ_TO_VK(Unmap_Vk());
     CGS::MainThreadContext().data->Unmap(buffer.data, 0);
 }
 }
 namespace NRadEngine {
 SGVertexBuffer CGBuffer::VertexBuffer() const
 {
+    LEQ_TO_VK(VertexBuffer_Vk());
     SGVertexBuffer result;
     result.data = buffer.data;
     return result;
@@ -512,6 +577,7 @@ SGVertexBuffer CGBuffer::VertexBuffer() const
 namespace NRadEngine {
 SGIndexBuffer CGBuffer::IndexBuffer() const
 {
+    LEQ_TO_VK(IndexBuffer_Vk());
     SGIndexBuffer result;
     result.data = buffer.data;
     return result;

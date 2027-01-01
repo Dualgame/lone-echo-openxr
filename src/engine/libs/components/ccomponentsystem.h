@@ -100,7 +100,7 @@ public:
 protected:
     static __declspec(thread) STaskedUpdateContext taskedupdatecontext;
 public:
-    volatile long taskedupdateidx;
+    volatile RAD_LONG taskedupdateidx;
     unsigned int saveall;
     CTable<CiRange> savecomponents;
     unsigned __int64 saveversion;

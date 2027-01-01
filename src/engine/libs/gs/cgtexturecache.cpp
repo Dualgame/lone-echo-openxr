@@ -38,6 +38,9 @@
 #include "engine/libs/io/cstreamingioprocessordata.h"
 #include "engine/libs/resource/cresource.h"
 #include "engine/libs/logging/writelog.h"
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 
 namespace NRadEngine {
 extern const unsigned __int64 kMaxLevelStreamingSystems;
@@ -118,7 +121,7 @@ static void AsyncCallback(SStreamingRequestData &requestdata)
 {
     RAD_ASSERT(requestdata.status == SStreamingRequestData::eSuccess);
     SStreamingTextureData *request = static_cast<SStreamingTextureData *>(requestdata.userdata);
-    const long prevcount = CSysThread::AtomicDecrementVariable32(&request->streamingmipcount);
+    const RAD_LONG prevcount = CSysThread::AtomicDecrementVariable32(&request->streamingmipcount);
     if (prevcount == 1 && requestdata.status == 2) {
         const int erval = CGTextureResource::FinalizeMipLoad(&request->replacedesc);
         OutputError(erval, NWriteLog::eError);
@@ -485,7 +488,7 @@ int CGTextureCache::RequestNewMipmaps(const SGlobalTextureRequirement &texreq)
     const unsigned __int64 mipsfromtop = resource->MaxMipCount() - reqmip;
     const unsigned __int64 totalsz = CGTextureResource::CalculateSizeAtMipCount(streamdata, reqmip);
     request->resource = resource;
-    request->streamingmipcount = (long)(reqmip - 8);
+    request->streamingmipcount = (RAD_LONG)(reqmip - 8);
     unsigned __int64 width = CMath::Max<unsigned __int64>(resource->MaxWidth() >> mipsfromtop, 1);
     unsigned __int64 height = CMath::Max<unsigned __int64>(resource->MaxHeight() >> mipsfromtop, 1);
     const unsigned __int64 pitchorlinearsize = streamdata.reversedmipsizes[reqmip - 1];
@@ -748,6 +751,15 @@ void CGTextureCache::ProcessTextureStreaming() {
     maxmiplevel = newmaxmips;
     maxhiprioritymiplevel = newmaxhiprioritymips;
     textureheapcapacity = newtexheapsize;
+#ifdef LEQ_ANDROID
+    // Every frame each texture of each object is asked which level it needs: 0.7 to 1.4 ms of CPU. As long as nothing is loading, every fourth frame is enough
+    // (a new texture then starts to load 0.1 s later). Both halves together: the first takes a lock that the second gives back
+    static unsigned int frames;
+    if (::NLeq::gMipEvery > 1 && !blockuntilstable && !evictallmips && !pendingcount && pausedflags.False(4) && ++frames % ::NLeq::gMipEvery) {
+        CompletePendingStreamingRequests();
+        return;
+    }
+#endif
     CTimer blocktime;
     blocktime.RememberMilliSeconds();
     do {

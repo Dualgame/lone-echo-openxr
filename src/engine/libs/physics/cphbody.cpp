@@ -3609,7 +3609,11 @@ void CPhBody::SwitchToSphereEffect() {
     Geo_().SetSphereMode();
     PrepareFixedTables();
     ResetExpandingTables();
+#ifdef LEQ_ANDROID
+    ::NLeq::ZeroPages(itmem, itmemsize);  // up to 200 MB for a level: 90 ms in one frame, and most of it is never used
+#else
     CMemory::Fill(itmem, 0, itmemsize);
+#endif
     comp += (geos.com - geof.com) * orient;
     const unsigned __int64 count = geos.particles.Used();
     for (unsigned __int64 i = 0; i < count; ++i)
@@ -4012,7 +4016,11 @@ void CPhBody::PrepareFixedTables()
         itmemsize += pcount * (skinparts.EntrySize() + skinattrs.EntrySize());
     CAllocator *alloc = ItemZone().Allocator();
     itmem = (char *)alloc->Alloc(itmemsize);
+#ifdef LEQ_ANDROID
+    ::NLeq::ZeroPages(itmem, itmemsize);  // up to 200 MB for a level: 90 ms in one frame, and most of it is never used
+#else
     CMemory::Fill(itmem, 0, itmemsize);
+#endif
     unsigned __int64 offset = 0;
     if (geof) {
         Attach_(itmem, offset, trilocks, geof->btrisn);

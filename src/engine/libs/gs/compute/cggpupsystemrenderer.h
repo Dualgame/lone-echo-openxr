@@ -591,6 +591,9 @@ public:
     void RenderPointSprites(::NRadEngine::SGThreadContext &, ::NRadEngine::C2Vector, unsigned __int64);
     void RenderBillboardSprites(unsigned __int64, ::NRadEngine::SGThreadContext &, unsigned int);
     void RenderRibbons(unsigned __int64, ::NRadEngine::SGThreadContext &, unsigned int);
+#ifdef LEQ_ANDROID
+    unsigned int DrawsLowRes() const;  // particles of the half-size layer
+#endif
     void RenderMeshes(const ::NRadEngine::SRenderContext &) const;
     void RenderMeshShadows(const ::NRadEngine::SRenderContext &, const ::NRadEngine::CGLightInstance &) const;
     void RenderMeshCascadeShadows(const ::NRadEngine::SRenderContext &) const;

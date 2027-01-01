@@ -6,10 +6,16 @@
 #include "gs/cgrawvertexbuffer.h"
 #include "resource/cresource.h"
 #include "gs/cgmeshlistresource.h"
+#ifdef LEQ_ANDROID
+#include "leq_simplify.h"
+#endif
 
 namespace NRadEngine {
 void CGDynamicInstanceResource::Reset()
 {
+#ifdef LEQ_ANDROID
+    ::NLeq::LevelsFree(this);
+#endif
     for (unsigned __int64 i = 0; i < vertexbuffers.Used(); ++i)
         vertexbuffers[i].Shutdown(Name());
     for (unsigned __int64 i = 0; i < indexbuffers.Used(); ++i)
@@ -47,6 +53,9 @@ int CGDynamicInstanceResource::Load(SResourceLoadContext &context)
         vb.Initialize(vbsize, 0, 0, Name(), vbmem, 1, CMemoryContext::Gpu());
     }
 
+#ifdef LEQ_ANDROID
+    ::NLeq::LevelsLoad(this, data.meshlist, gpumem);  // coarser index lists at the end of each buffer
+#endif
     const unsigned __int64 numib = data.meshlist.indexbuffers.Used();
     indexbuffers.Grow((const CGRawIndexBuffer *)nullptr, numib);
     for (unsigned __int64 i = 0; i < numib; ++i) {
@@ -54,8 +63,17 @@ int CGDynamicInstanceResource::Load(SResourceLoadContext &context)
         char *ibmem = gpumem + ibdata.offset;
         const CGRawIndexBuffer::EIndexSize ibtype = (CGRawIndexBuffer::EIndexSize)ibdata.indexsize;
         CGRawIndexBuffer &ib = indexbuffers[i];
+#ifdef LEQ_ANDROID
+        unsigned int count = ibdata.numindices;
+        const void *indices = ::NLeq::LevelsIndices(this, ibdata.indexsize, i, ibmem, count);
+        ib.Initialize(ibtype, count, 0, Name(), const_cast<void *>(indices), 1, CMemoryContext::Gpu());
+#else
         ib.Initialize(ibtype, ibdata.numindices, 0, Name(), ibmem, 1, CMemoryContext::Gpu());
+#endif
     }
+#ifdef LEQ_ANDROID
+    ::NLeq::LevelsLoaded(this);
+#endif
 
     const unsigned __int64 nummorphbuffers = data.meshlist.morphbuffers.Used();
     morphbuffers.Grow((const CGBuffer *)nullptr, nummorphbuffers);

@@ -78,6 +78,7 @@ static_assert(offsetof(::NRadEngine_CHeapQueue_unsigned_int_0, entries) == 0, "o
 static_assert(offsetof(::NRadEngine_CHeapQueue_unsigned_int_0, writeidx) == 24, "offsetof NRadEngine_CHeapQueue_unsigned_int_0::writeidx");
 static_assert(offsetof(::NRadEngine_CHeapQueue_unsigned_int_0, readidx) == 32, "offsetof NRadEngine_CHeapQueue_unsigned_int_0::readidx");
 
+#ifndef LEQ_ANDROID  // completion ports; nothing of it is reached (see below)
 #include <windows.h>
 #undef SetPort
 #include "engine/libs/broadcast/ctcpbroadcaster.h"
@@ -240,8 +241,8 @@ struct SServerData : public STcpBroadcasterData {
     unsigned __int64 timeoutus;
     unsigned __int64 keepalivedelayus;
     CHeapArray<SConnectionListener, 1> listeners;
-    int(__stdcall *AcceptEx)(unsigned __int64, unsigned __int64, void *, unsigned long, unsigned long, unsigned long, unsigned long *, _OVERLAPPED *);
-    void(__stdcall *GetAcceptExSockaddrs)(void *, unsigned long, unsigned long, unsigned long, sockaddr **, int *, sockaddr **, int *);
+    int(__stdcall *AcceptEx)(unsigned __int64, unsigned __int64, void *, unsigned RAD_LONG, unsigned RAD_LONG, unsigned RAD_LONG, unsigned RAD_LONG *, _OVERLAPPED *);
+    void(__stdcall *GetAcceptExSockaddrs)(void *, unsigned RAD_LONG, unsigned RAD_LONG, unsigned RAD_LONG, sockaddr **, int *, sockaddr **, int *);
     CSpinLockPtr outgoingpeerslock;
     CHeapQueue<STcpPeer, 0> outgoingpeers;
     CPool<SPeerData, 1, 64> peers;
@@ -319,3 +320,4 @@ static_assert(sizeof(SServerData::SThreadData) == 0x18 && sizeof(SServerData::SC
 
 const char *const SServerData::SIoBuffer::kOpNames[SServerData::SIoBuffer::NOperations] = {"Accept", "Recv", "Send"};
 }
+#endif

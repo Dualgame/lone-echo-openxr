@@ -49,6 +49,11 @@ public:
     void Apply(::NRadEngine::SGThreadContext &) const;
     const ::NRadEngine::SGRasterizerState & State() const;
     const ::NRadEngine::SGRasterizerStateDesc & StateDesc() const;
+#ifndef LEQ_ANDROID  // the Vulkan twins (leq_backend.h)
+    void Initialize_Vk(const ::NRadEngine::SGRasterizerStateDesc &);
+    void Shutdown_Vk();
+    void Apply_Vk(::NRadEngine::SGThreadContext &) const;
+#endif
 };
 }
 static_assert(sizeof(::NRadEngine::CGRasterizerState) == 168, "sizeof NRadEngine::CGRasterizerState");

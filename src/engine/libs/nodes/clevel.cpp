@@ -121,6 +121,9 @@ int CLevel::LoadDynamicLevel(CSymbol64 name_)
 namespace NRadEngine {
 int CLevel::LoadHeartbeat(CSymbol64 assetname_, const CLevelLoadOptions &opts)
 {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE("CLevel::LoadHeartbeat");
+#endif
     RAD_ASSERT(opts.IsLevel());
     if (modelloadstate == 5)
         return CErrMsg::CreateAndAddError(RAD_BUILD_ROOT "/rad14/dev/src/engine/libs/nodes/clevel.cpp", 203, RAD_SYM("RAD:DATA ERROR"), "Error while loading level %s", assetname_.String());

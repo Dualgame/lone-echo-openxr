@@ -1,3 +1,6 @@
+#ifdef LEQ_ANDROID
+#include "leq_platform.h"
+#endif
 #include "engine/libs/containers/cbitmap.h"
 #include "engine/libs/containers/csimpletable.h"
 #include "engine/libs/containers/ctable.h"
@@ -137,15 +140,26 @@ static unsigned int NoSeparation(const C3Vector &a0, const C3Vector &a1, const C
 namespace NRadEngine {
 unsigned int CPhMidPhase::TestTriangleParticipation(const CPhIntersectingPair &pair, CPhBody &body, unsigned __int64 idx, CSimpleTable<unsigned short> *tris) {
     SPhTriTaggedDOP &tridop = body.ttridops[idx];
-    volatile long &lock = body.ttridoplocks[idx];
+    volatile RAD_LONG &lock = body.ttridoplocks[idx];
     if (!body.HasTriDOP(idx, broad->ftag)) {
+#ifdef LEQ_ANDROID
+        for (unsigned int tries = 0; !CSysThread::AtomicUpdateVariable32(&lock, 0, 1);)
+            ::NLeq::WaitABit(tries);  // the thread that holds it may have lost its core
+#else
         while (!CSysThread::AtomicUpdateVariable32(&lock, 0, 1)) {
         }
+#endif
         body.ComputeTriDOP(idx, broad->ftag);
         lock = 0;
     } else {
+#ifdef LEQ_ANDROID
+        __atomic_thread_fence(__ATOMIC_ACQUIRE);  // the tag was read first: without this an arm64 core may use an older value of the lock
+        for (unsigned int tries = 0; lock;)
+            ::NLeq::WaitABit(tries);
+#else
         while (lock) {
         }
+#endif
     }
     if (tridop.dop.Intersects(pair.idop)) {
         tris->Grow(static_cast<unsigned short>(idx));
@@ -370,7 +384,11 @@ inline void CPhMidPhase::GenerateOutput() {
     const CTable<CPhIntersectingPair> &bpairs = broad->output;
     const CTable<CPhPairOutput> &bouts = broad->pairout;
     SPhMidGenerateOutputTask task = {this, &bpairs, &bouts};
+#ifdef LEQ_ANDROID
+    PhMap(task, bpairs.Used(), ::NLeq::gPairSpan, "ph|mid|gen_output_pairs");  // with 4 the game thread was done and waited 0.2 ms a frame for a helper with a big piece
+#else
     PhMap(task, bpairs.Used(), 4, "ph|mid|gen_output_pairs");
+#endif
 }
 }
 

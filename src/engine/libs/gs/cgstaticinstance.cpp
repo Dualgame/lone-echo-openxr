@@ -1,3 +1,8 @@
+#ifdef LEQ_ANDROID
+#include "leq_draws.h"
+#include "leq_simplify.h"
+#endif
+
 #include "engine/libs/containers/csimpletable.h"
 #include "engine/libs/numerics/c3vector.h"
 #include <stddef.h>
@@ -69,7 +74,7 @@ unsigned int GetInstanceVisIndexCascade(unsigned __int64, unsigned __int64, unsi
 
 namespace NRadEngine {
 inline void AtomicSetFlag(volatile CFlagsT<unsigned int, 1> &flags, unsigned int bit) {
-    CSysThread::AtomicOrVariable32(reinterpret_cast<volatile long *>(&flags), 1 << bit);
+    CSysThread::AtomicOrVariable32(reinterpret_cast<volatile RAD_LONG *>(&flags), 1 << bit);
 }
 }
 
@@ -220,6 +225,9 @@ static void ComputeCamFadeTask(CTaskKernel &, const STask &task) {
 
 namespace NRadEngine {
 void CGStaticInstances::CalcLODFadeAmounts(CSimpleTable<float> &fadeamounts, const C3Vector &campos) {
+#ifdef LEQ_ANDROID
+    ::NLeq::LevelsView(::NLeq::LevelsOf(instancedata), &campos.x);
+#endif
     const SGStaticInstanceLODData &lod = instancedata->lod;
     CThreadData<CStackAllocator, 0> stackalloc;
     CGlobal<CTaskScheduler> scheduler(0);
@@ -320,6 +328,11 @@ void CGStaticInstances::UpdateVisBuffer(unsigned __int64 vpidx, unsigned __int64
     tempvisbuff.Init(numinstances, 0, CThreadData<CStackAllocator, 0>::Instance());
     tempvisbuff.SetUsed(numinstances);
     unsigned int instidx = instanceoffset;
+#ifdef LEQ_ANDROID
+    unsigned inView = 0, passed = 0;
+    ::NLeq::SLevelSet *const levels = vpidx ? nullptr : ::NLeq::LevelsOf(instancedata);
+    ::NLeq::LevelsBegin(levels, meshidx);
+#endif
     unsigned int numvisible = 0;
     unsigned int ditherfadeoffset = 0;
     unsigned int ditherfadecount = 0;
@@ -328,14 +341,23 @@ void CGStaticInstances::UpdateVisBuffer(unsigned __int64 vpidx, unsigned __int64
         const unsigned int strvisible = strflags[stridx / 32].True_(stridx % 32);
         if (!strvisible)
             continue;
+#ifdef LEQ_ANDROID
+        ++inView;
+#endif
         const unsigned int visidx = stridx + visoffset;
         const unsigned int visible = visflags[visidx / 32].True_(visidx % 32);
         if (!visible)
             continue;
+#ifdef LEQ_ANDROID
+        ++passed;
+#endif
         const unsigned int fadeidx = instancedata->lodfadelookup[instidx];
         const float fade = lodfadeamts[fadeidx];
         if (CMath::FuzzyCmpEQ(fade, 0.0f, 4.76837158e-07f))
             continue;
+#ifdef LEQ_ANDROID
+        ::NLeq::LevelsInstance(levels, meshidx, instidx);
+#endif
         unsigned __int64 visbuffidx;
         if (CMath::FuzzyCmpEQ(fade, 1.0f, 4.76837158e-07f)) {
             visbuffidx = ditherfadeoffset;
@@ -349,6 +371,10 @@ void CGStaticInstances::UpdateVisBuffer(unsigned __int64 vpidx, unsigned __int64
         tempvisbuff[visbuffidx] = (unsigned short)i;
         ++numvisible;
     }
+#ifdef LEQ_ANDROID
+    if (::NLeq::Inventory() && !vpidx)
+        ::NLeq::DrawVisibility(numinstances, inView, passed, numvisible);
+#endif
     if (numvisible)
         AtomicSetFlag(activemeshstr[meshidx / 32], (unsigned int)(meshidx % 32));
     const unsigned int visbufferidx = GetInstanceVisIndexMain(vpidx);
@@ -514,6 +540,9 @@ void CGStaticInstances::EndUpdateBuffers()
 
 namespace NRadEngine {
 unsigned int CGStaticInstances::Render(SGMeshRenderContext &context) {
+#ifdef LEQ_ANDROID
+    ::NLeq::SLevelSet *const levels = ::NLeq::LevelsOf(instancedata);
+#endif
     unsigned int anyvisible = 0;
     const unsigned int numvisbuffers = GetNumInstanceVisBuffers();
     const unsigned int numviewports = CGRenderConfig::NumActiveViewports();
@@ -529,6 +558,9 @@ unsigned int CGStaticInstances::Render(SGMeshRenderContext &context) {
                 dithermask |= 1 << vpidx;
         }
         if (vpmask) {
+#ifdef LEQ_ANDROID
+            ::NLeq::LevelsApply(levels, meshidx, meshes[meshidx]);
+#endif
             meshes[meshidx].Render(context, vpmask, dithermask);
             anyvisible = 1;
         }

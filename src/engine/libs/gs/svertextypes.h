@@ -40,7 +40,7 @@ static_assert(offsetof(::NRadEngine::SPosColor, pos) == 0, "offsetof NRadEngine:
 static_assert(offsetof(::NRadEngine::SPosColor, color) == 12, "offsetof NRadEngine::SPosColor::color");
 namespace NRadEngine {
 struct SPosTex {
-    SPosTex(float, float, float, float, float);
+    SPosTex(float = 0.0f, float = 0.0f, float = 0.0f, float = 0.0f, float = 0.0f);
     ::NRadEngine::C3Vector pos;
     ::NRadEngine::C2Vector uv;
     static ::NRadEngine::CGVertexFormat VertexFormat();
@@ -103,5 +103,5 @@ static_assert(offsetof(::NRadEngine::SPosNormalTexColor, uv) == 24, "offsetof NR
 static_assert(offsetof(::NRadEngine::SPosNormalTexColor, clr) == 32, "offsetof NRadEngine::SPosNormalTexColor::clr");
 
 namespace NRadEngine {
-inline SPosTex::SPosTex(float x = 0.0f, float y = 0.0f, float z = 0.0f, float u = 0.0f, float v = 0.0f) : pos(x, y, z), uv(u, v) {}
+inline SPosTex::SPosTex(float x, float y, float z, float u, float v) : pos(x, y, z), uv(u, v) {}
 }

@@ -6,12 +6,13 @@
 #include "gs/data/cgvertexformat.h"
 #include "essentials/csymbol64.h"
 #include "gs/gstypes.h"
+#include "gs/leq_backend.h"
 
 namespace NRadEngine { extern CGSContext gContext; }
 
 int NRadEngine::CGShaderProgram::Initialize(::NRadEngine::CGStateCache * statecache, ::NRadEngine::EShaderType type, void * header, unsigned int headersize, void * bytecode, unsigned int bytecodesize, unsigned int apitype, unsigned int permutation_, ::NRadEngine::CSymbol64 assetid, unsigned int hash, const ::NRadEngine::CGVertexFormat & inputfmt, unsigned int rootsignaturehash, const ::NRadEngine::CTable<unsigned int> & psusagetable)
 {
-    if (gContext.device == NULL)
+    if (!LeqVulkan() && gContext.device == NULL)
         return 0;
 
     shaderhash = hash;

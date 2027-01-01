@@ -101,8 +101,8 @@ struct SSysHttpRequestLessThan8 : public IDispatch {
     IXMLHTTPRequest *request;
     CWaitEvent evt;
     CAllocator *allocator;
-    unsigned long refcount;
-    long status;
+    unsigned RAD_LONG refcount;
+    RAD_LONG status;
     CString reason;
     CString response;
     CHeaderTable responseheaders;
@@ -368,7 +368,7 @@ HRESULT SSysHttpRequestLessThan8::GetIDsOfNames(const IID &, LPOLESTR *, UINT, L
 namespace NRadEngine {
 HRESULT SSysHttpRequestLessThan8::Invoke(DISPID dispIdMember, const IID &riid, LCID lcid, WORD wFlags, DISPPARAMS *pDispParams,
                                          VARIANT *pVarResult, EXCEPINFO *pExcepInfo, UINT *puArgErr) {
-    long state;
+    RAD_LONG state;
     RAD_VERIFY(request->get_readyState(&state) == S_OK);
     if (state == 4) {
         CAllocatorSelect _(allocator);

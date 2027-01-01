@@ -47,8 +47,8 @@ struct STask {
 static_assert(sizeof(::NRadEngine::STask) == 56, "sizeof NRadEngine::STask");
 
 struct STaskInterface {
-    volatile long refcount;
-    volatile long state;
+    volatile RAD_LONG refcount;
+    volatile RAD_LONG state;
     void *task;
     static STaskInterface *AllocInterface(CTaskScheduler *);
     static void FreeInterface(CTaskScheduler *, STaskInterface *);
@@ -58,7 +58,7 @@ static_assert(sizeof(::NRadEngine::STaskInterface) == 16, "sizeof NRadEngine::ST
 template <class T> struct STaskParams {
     T task;
     STaskInterface *taskinterface;
-    volatile long *barrier;
+    volatile RAD_LONG *barrier;
 };
 enum : unsigned __int64 { kTaskParamsAlign = 64 };
 template <class T> struct STaskParamsSize {
@@ -190,7 +190,7 @@ template <class T>
 CTaskTarget<T> CTaskKernel::WriteTask(const T &task, TTaskGroup *group, TTaskGroup *parent, unsigned int coremask, unsigned int affinity,
                                       ETaskPriority priority, const char *name, unsigned int flags) {
     CThreadData<CRingBuffer, 0> ringbuffer;
-    volatile long *barrier = ringbuffer->AttemptBarrier(0);
+    volatile RAD_LONG *barrier = ringbuffer->AttemptBarrier(0);
     if (!barrier)
         return CTaskTarget<T>();
     STaskParams<T> *params = ringbuffer->AttemptAlloc<STaskParams<T> >(STaskParamsSize<T>::value, kTaskParamsAlign, 0);

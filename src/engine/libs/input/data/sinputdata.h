@@ -13,7 +13,7 @@ struct SInputBindingData {
     static const unsigned __int64 kDataVersion;
     ::NRadEngine::CSymbol64 devicetype;
     ::NRadEngine::CSymbol64 input;
-    SInputBindingData(::NRadEngine::CSymbol64, ::NRadEngine::CSymbol64);
+    SInputBindingData(::NRadEngine::CSymbol64 = kEmptySymbol, ::NRadEngine::CSymbol64 = kEmptySymbol);
     template <class T0> int Inspect(T0 &);
 };
 }
@@ -59,7 +59,7 @@ namespace NRadEngine {
 }
 
 namespace NRadEngine {
-inline SInputBindingData::SInputBindingData(CSymbol64 d = kEmptySymbol, CSymbol64 i = kEmptySymbol) : devicetype(d), input(i) {}
+inline SInputBindingData::SInputBindingData(CSymbol64 d, CSymbol64 i) : devicetype(d), input(i) {}
 }
 
 #include "engine/libs/error/errormacros.h"

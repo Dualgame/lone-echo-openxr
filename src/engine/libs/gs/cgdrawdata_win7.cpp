@@ -1,7 +1,15 @@
+#ifdef LEQ_ANDROID
+#include "leq_draws.h"
+#include "leq_test.h"
+#endif
+
 #ifndef RAD_ASSERT_LOG
 #define RAD_ASSERT_LOG(cond) do { do { } while (0); } while (0)
 #endif
 #include "engine/libs/gs/cgdrawdata.h"
+#ifdef LEQ_ANDROID
+#include "engine/libs/gs/data/cgshadersetdata.h"
+#endif
 #include <d3d11.h>
 #include "engine/libs/gs/gstypes_win7.h"
 #include "engine/libs/numerics/cmath.h"
@@ -16,6 +24,7 @@
 #include "engine/libs/gs/cgtables_win7.h"
 #include "engine/libs/gs/cgs.h"
 #include "engine/libs/gs/cgrawinterface.h"
+#include "gs/leq_backend.h"
 
 namespace NRadEngine {
 static ID3D11Buffer *vtxstreams[4];
@@ -98,6 +107,9 @@ namespace NRadEngine {
 void CGVertexState::ClearVertexInputs(SGThreadContext& context) {
     for(unsigned i=0;i<57;++i) cachedinputs[i].data=nullptr;
     for(unsigned i=0;i<16;++i) cachedsamplerstates[i].data=nullptr;
+#ifdef LEQ_ANDROID
+    if (::NLeq::Inventory()) ::NLeq::DrawBind(context.data, "cgdrawdata_win7.cpp:CGVertexState::ClearVertexInputs", "VS", 0,57,(ID3D11ShaderResourceView**)cachedinputs);
+#endif
     context.data->VSSetShaderResources(0,57,(ID3D11ShaderResourceView**)cachedinputs);
     context.data->VSSetSamplers(0,16,(ID3D11SamplerState**)cachedinputs);
 }
@@ -113,6 +125,9 @@ void CGVertexState::SetSamplers(SGThreadContext &context, unsigned __int64 start
 namespace NRadEngine {
 void CGVertexState::SetShaderInputs(SGThreadContext &context, unsigned __int64 startslot, unsigned __int64 count, const SGShaderInput *inputs)
 {
+#ifdef LEQ_ANDROID
+    if (::NLeq::Inventory()) ::NLeq::DrawBind(context.data, "cgdrawdata_win7.cpp:CGVertexState::SetShaderInputs", "VS", (unsigned int)startslot, (unsigned int)count, reinterpret_cast<ID3D11ShaderResourceView *const *>(inputs));
+#endif
     context.data->VSSetShaderResources((unsigned int)startslot, (unsigned int)count, reinterpret_cast<ID3D11ShaderResourceView *const *>(inputs));
 }
 }
@@ -127,6 +142,9 @@ void CGHullState::SetSamplers(SGThreadContext &context, unsigned __int64 startsl
 namespace NRadEngine {
 void CGHullState::SetShaderInputs(SGThreadContext &context, unsigned __int64 startslot, unsigned __int64 count, const SGShaderInput *inputs)
 {
+#ifdef LEQ_ANDROID
+    if (::NLeq::Inventory()) ::NLeq::DrawBind(context.data, "cgdrawdata_win7.cpp:CGHullState::SetShaderInputs", "HS", (unsigned int)startslot, (unsigned int)count, reinterpret_cast<ID3D11ShaderResourceView *const *>(inputs));
+#endif
     context.data->HSSetShaderResources((unsigned int)startslot, (unsigned int)count, reinterpret_cast<ID3D11ShaderResourceView *const *>(inputs));
 }
 }
@@ -141,6 +159,9 @@ void CGDomainState::SetSamplers(SGThreadContext &context, unsigned __int64 start
 namespace NRadEngine {
 void CGDomainState::SetShaderInputs(SGThreadContext &context, unsigned __int64 startslot, unsigned __int64 count, const SGShaderInput *inputs)
 {
+#ifdef LEQ_ANDROID
+    if (::NLeq::Inventory()) ::NLeq::DrawBind(context.data, "cgdrawdata_win7.cpp:CGDomainState::SetShaderInputs", "DS", (unsigned int)startslot, (unsigned int)count, reinterpret_cast<ID3D11ShaderResourceView *const *>(inputs));
+#endif
     context.data->DSSetShaderResources((unsigned int)startslot, (unsigned int)count, reinterpret_cast<ID3D11ShaderResourceView *const *>(inputs));
 }
 }
@@ -149,6 +170,10 @@ namespace NRadEngine {
 extern CGSContext gContext;
 void CGGeometryState::InitStreamOutData(const SGVertexShader &vshader, const CGVertexBuffer &streamoutvb)
 {
+#ifdef LEQ_BOTH
+    if (LeqVulkan())  // the game has no shader with stream output; sodata stays empty
+        return;
+#endif
     const CGVertexFormat &format = streamoutvb.Format();
     const unsigned int numelements = (unsigned int)format.CountUsed();
     D3D11_SO_DECLARATION_ENTRY soentries[36];
@@ -200,6 +225,9 @@ void CGGeometryState::SetSamplers(SGThreadContext &context, unsigned __int64 sta
 namespace NRadEngine {
 void CGGeometryState::SetShaderInputs(SGThreadContext &context, unsigned __int64 startslot, unsigned __int64 count, const SGShaderInput *inputs)
 {
+#ifdef LEQ_ANDROID
+    if (::NLeq::Inventory()) ::NLeq::DrawBind(context.data, "cgdrawdata_win7.cpp:CGGeometryState::SetShaderInputs", "GS", (unsigned int)startslot, (unsigned int)count, reinterpret_cast<ID3D11ShaderResourceView *const *>(inputs));
+#endif
     context.data->GSSetShaderResources((unsigned int)startslot, (unsigned int)count, reinterpret_cast<ID3D11ShaderResourceView *const *>(inputs));
 }
 }
@@ -208,6 +236,9 @@ namespace NRadEngine {
 void CGPixelState::ClearPixelShaderInputs(SGThreadContext& context) {
     for(unsigned i=0;i<57;++i) cachedinputs[i].data=nullptr;
     for(unsigned i=0;i<16;++i) cachedsamplerstates[i].data=nullptr;
+#ifdef LEQ_ANDROID
+    if (::NLeq::Inventory()) ::NLeq::DrawBind(context.data, "cgdrawdata_win7.cpp:CGPixelState::ClearPixelShaderInputs", "PS", 0,57,(ID3D11ShaderResourceView**)cachedinputs);
+#endif
     context.data->PSSetShaderResources(0,57,(ID3D11ShaderResourceView**)cachedinputs);
     context.data->PSSetSamplers(0,16,(ID3D11SamplerState**)cachedinputs);
 }
@@ -223,6 +254,9 @@ void CGPixelState::SetSamplers(SGThreadContext &context, unsigned __int64 starts
 namespace NRadEngine {
 void CGPixelState::SetShaderInputs(SGThreadContext &context, unsigned __int64 startslot, unsigned __int64 count, const SGShaderInput *inputs)
 {
+#ifdef LEQ_ANDROID
+    if (::NLeq::Inventory()) ::NLeq::DrawBind(context.data, "cgdrawdata_win7.cpp:CGPixelState::SetShaderInputs", "PS", (unsigned int)startslot, (unsigned int)count, reinterpret_cast<ID3D11ShaderResourceView *const *>(inputs));
+#endif
     context.data->PSSetShaderResources((unsigned int)startslot, (unsigned int)count, reinterpret_cast<ID3D11ShaderResourceView *const *>(inputs));
 }
 }
@@ -277,7 +311,24 @@ void CGDrawData::RenderPS(SGThreadContext &context, unsigned int viewportidx, un
     SetPrimitiveTopology(context, drawdata.primtype);
 
     if (insttype == eIndirect) {
+#ifdef LEQ_ANDROID
+        ::NLeq::SDrawCall call;
+        if (::NLeq::Drawing()) {
+            const bool stereo = viewportidx == 0 && flags.True(4);
+            const bool fade = insttype == eInstancedVis && instvis.dithercounts && (!flags.True(8) || flags.True(0x10));
+            const auto *set = shaderset ? shaderset->ShaderSet().data : nullptr;
+            if (call.Begin(immcontext, flags.True(2) ? "DrawIndexedIndirect" : "DrawIndirect", 0, 0,
+                           0, this, stereo, fade ? instvis.dithercounts[viewportidx] * (stereo ? 2 : 1) : 0,
+                           set ? (uint64_t)set->materialassetid : 0, vstate.vshader.data, pstate.pshader.data))
+                return;
+        }
+        ::NLeq::ProfAdd(::NLeq::kProfDraws);
+#endif
         RAD_ASSERT_LOG(indirect.indirectargs != nullptr);
+#ifdef LEQ_ANDROID
+        if (__builtin_expect(::NLeq::gFewTriangles == 2 || ::NLeq::gFewTriangles == 3, 0))
+            return;
+#endif
         const unsigned int argsoffs = indirect.indargsoffs + instvisidx * indirect.indvisstride;
         if (flags.True(2))
             immcontext->DrawIndexedInstancedIndirect(indirect.indirectargs->data, argsoffs);
@@ -289,8 +340,25 @@ void CGDrawData::RenderPS(SGThreadContext &context, unsigned int viewportidx, un
     const unsigned int numinsts = CalcInstanceCount(viewportidx, instvisidx);
     if (numinsts == 0)
         return;
+#ifdef LEQ_ANDROID
+    ::NLeq::SDrawCall call;
+    if (::NLeq::Drawing()) {
+        const bool stereo = viewportidx == 0 && flags.True(4);
+        const bool fade = insttype == eInstancedVis && instvis.dithercounts && (!flags.True(8) || flags.True(0x10));
+        const auto *set = shaderset ? shaderset->ShaderSet().data : nullptr;
+        if (call.Begin(immcontext, flags.True(2) ? "DrawIndexedInstanced" : "DrawInstanced", flags.True(2) ? drawdata.idxcount : drawdata.vtxcount, numinsts,
+                       0, this, stereo, fade ? instvis.dithercounts[viewportidx] * (stereo ? 2 : 1) : 0,
+                       set ? (uint64_t)set->materialassetid : 0, vstate.vshader.data, pstate.pshader.data))
+            return;
+    }
+    ::NLeq::ProfAdd(::NLeq::kProfDraws);
+#endif
     if (flags.True(2))
+#ifdef LEQ_ANDROID
+        immcontext->DrawIndexedInstanced(__builtin_expect(::NLeq::gFewTriangles, 0) && drawdata.primtype == 4 ? ::NLeq::FewIndices(drawdata.idxcount) : drawdata.idxcount, numinsts, drawdata.idxstart, drawdata.vtxstart, 0);
+#else
         immcontext->DrawIndexedInstanced(drawdata.idxcount, numinsts, drawdata.idxstart, drawdata.vtxstart, 0);
+#endif
     else
         immcontext->DrawInstanced(drawdata.vtxcount, numinsts, drawdata.vtxstart, 0);
 }

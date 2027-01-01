@@ -1,0 +1,39 @@
+# Compiles and links the PC program on a clean machine of GitHub.
+#
+# Compiler and SDKs may not be published, so they come from a private repository. Only this workflow can read it, with a
+# read-only deploy key. It never runs for pull requests, and it uploads neither the program nor any input.
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pc:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    environment: build
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compiler and SDKs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ secrets.SDK_REPOSITORY }}
+          ssh-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          path: sdk
+          persist-credentials: false
+      - name: Check the inputs
+        run: python tools/build.py check
+      - name: Download and patch the open-source dependencies
+        run: python tools/build.py fetch
+      - name: Compile
+        run: python tools/build.py compile
+      - name: Link
+        run: python tools/build.py link

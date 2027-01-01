@@ -11,14 +11,14 @@ namespace NRadEngine {
 struct SComponentUpdateTask {
 public:
     ::NRadEngine::CComponentSystem * cs;
-    void (::NRadEngine::CComponentSystem::*method)(unsigned int, unsigned int);
+    TMethod<void (::NRadEngine::CComponentSystem::*)(unsigned int, unsigned int), 24> method;
     ::NRadEngine::TTaskGroup * group;
     const ::NRadEngine::CSymbol64 * compsysaccess;
     unsigned int isglobal;
     ::NRadEngine::SPad<4> pad_;
-    volatile long * index;
-    long span;
-    long count;
+    volatile RAD_LONG * index;
+    RAD_LONG span;
+    RAD_LONG count;
     void Main();
 };
 }
@@ -44,12 +44,15 @@ static_assert(offsetof(::NRadEngine::SComponentUpdateTask, count) == 68, "offset
 
 namespace NRadEngine {
 void SComponentUpdateTask::Main() {
+#ifdef LEQ_ANDROID
+    LEQ_ZONE_FUNCTION(nullptr, MethodAddress(method, cs));
+#endif
     cs->BeginTaskedUpdate(group, compsysaccess, isglobal);
     if (span < 2) {
-        for (long i = CSysThread::AtomicIncrementVariable32(index); i < count; i = CSysThread::AtomicIncrementVariable32(index))
+        for (RAD_LONG i = CSysThread::AtomicIncrementVariable32(index); i < count; i = CSysThread::AtomicIncrementVariable32(index))
             (cs->*method)(i, i + 1);
     } else {
-        for (long i = CSysThread::AtomicAddVariable32(index, span); i < count; i = CSysThread::AtomicAddVariable32(index, span))
+        for (RAD_LONG i = CSysThread::AtomicAddVariable32(index, span); i < count; i = CSysThread::AtomicAddVariable32(index, span))
             (cs->*method)(i, i + span <= count ? i + span : count);
     }
     cs->EndTaskedUpdate();

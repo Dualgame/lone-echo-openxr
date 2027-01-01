@@ -207,7 +207,7 @@ void CR14PowerCS::UpdatePowerFields()
     for (unsigned __int64 iused = 0, numitems = components.numitems; iused < numitems; ++iused) {
         SR14PowerCI &ci = components.entries[iused];
         const SR14PowerCD::SProperties &cd = (*datatable)[ci.dataidx];
-        unsigned int dirty = CSysThread::AtomicAndVariable32((volatile long *)&ci.dirty, 0);
+        unsigned int dirty = CSysThread::AtomicAndVariable32((volatile RAD_LONG *)&ci.dirty, 0);
         if (dirty == 0 && !cd.Dynamic() && !ci.AbledThisFrame())
             continue;
         ci.SetAbledThisFrame(0);
@@ -676,7 +676,7 @@ void CR14PowerCS::PowerChanged(SCompactPoolHandle hcomponent, float oldpower, fl
         FireEvent(hcomponent, ePowerEventActive);
         EmitOnActivate(hcomponent);
     }
-    CSysThread::AtomicOrVariable32((volatile long *)&ci.dirty, 1);
+    CSysThread::AtomicOrVariable32((volatile RAD_LONG *)&ci.dirty, 1);
     if (ci.currenttargets != SR14PowerCD::ePowerTargetNone) {
         CTable<CComponentHandle<CR14PowerCS> > &targets = Targets(ci.dataidx, ci.currenttargets);
         for (unsigned __int64 iused = 0, used = targets.Used(); iused < used; ++iused) {

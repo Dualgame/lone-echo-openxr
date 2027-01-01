@@ -1,0 +1,1970 @@
+diff --git a/meson.build b/meson.build
+index 27e7098..72f0851 100644
+--- a/meson.build
++++ b/meson.build
+@@ -174,6 +174,10 @@ else
+     compiler_args += ['-DDXVK_WSI_WAYLAND']
+   endif
+   
++  if platform == 'android'
++    compiler_args += ['-DDXVK_WSI_ANDROID']
++  endif
++  
+   dxvk_name_prefix = 'dxvk_'
+   dxvk_pkg_prefix = 'dxvk-'
+ 
+diff --git a/src/d3d10/d3d10_multithread.cpp b/src/d3d10/d3d10_multithread.cpp
+index 20a97ee..2f9eefa 100644
+--- a/src/d3d10/d3d10_multithread.cpp
++++ b/src/d3d10/d3d10_multithread.cpp
+@@ -2,16 +2,46 @@
+ 
+ #include "d3d10_device.h"
+ 
++#include <atomic>
++#include <cstdlib>
++#include <dlfcn.h>
++#include <unistd.h>
++#include <unwind.h>
++
++#include "../util/log/log.h"
++#include "../util/util_string.h"
++
+ namespace dxvk {
+ 
++  void leqContention() {
++    static const bool s_on = std::getenv("LEQ_VIEWCHECK") != nullptr;
++    static std::atomic<uint32_t> s_count = { 0u };
++    if (!s_on || s_count++ >= 24u)
++      return;
++    struct State { std::string text; int n; } state = { };
++    _Unwind_Backtrace([] (_Unwind_Context* ctx, void* arg) -> _Unwind_Reason_Code {
++      auto s = static_cast<State*>(arg);
++      Dl_info info = { };
++      uintptr_t pc = _Unwind_GetIP(ctx);
++      if (dladdr(reinterpret_cast<void*>(pc), &info) && info.dli_fname) {
++        std::string name = info.dli_fname;
++        s->text += str::format(" ", name.substr(name.rfind('/') + 1), "+0x", std::hex, pc - uintptr_t(info.dli_fbase));
++      }
++      return ++s->n < 14 ? _URC_NO_REASON : _URC_END_OF_STACK;
++    }, &state);
++    Logger::err(str::format("LEQTHREAD ", gettid(), " enters a context in use:", state.text));
++  }
++
++
++
+   D3D10Multithread::D3D10Multithread(
+           IUnknown*             pParent,
+           BOOL                  Protected,
+           BOOL                  Force)
+   : m_parent    (pParent),
+-    m_protected (Protected || Force),
++    m_protected (Protected || Force || std::getenv("LEQ_VIEWCHECK")),
+     m_enabled   (Protected),
+-    m_forced    (Force) {
++    m_forced    (Force || std::getenv("LEQ_VIEWCHECK")) {
+     
+   }
+ 
+diff --git a/src/d3d10/d3d10_multithread.h b/src/d3d10/d3d10_multithread.h
+index 75d4060..52021f6 100644
+--- a/src/d3d10/d3d10_multithread.h
++++ b/src/d3d10/d3d10_multithread.h
+@@ -12,6 +12,8 @@ namespace dxvk {
+    * \c std::unique_lock, with the goal of being
+    * cheaper to construct and destroy.
+    */  
++  void leqContention();  // leq: names the thread that uses the context while another one does (LEQ_VIEWCHECK=1)
++
+   class D3D10DeviceLock {
+ 
+   public:
+@@ -21,7 +23,10 @@ namespace dxvk {
+ 
+     D3D10DeviceLock(sync::RecursiveSpinlock& mutex)
+     : m_mutex(&mutex) {
+-      mutex.lock();
++      if (unlikely(!mutex.try_lock())) {
++        leqContention();
++        mutex.lock();
++      }
+     }
+ 
+     D3D10DeviceLock(D3D10DeviceLock&& other)
+diff --git a/src/d3d11/d3d11.sym b/src/d3d11/d3d11.sym
+index 91c8598..ea6b0f7 100644
+--- a/src/d3d11/d3d11.sym
++++ b/src/d3d11/d3d11.sym
+@@ -4,6 +4,7 @@
+     D3D11CreateDevice;
+     D3D11CreateDeviceAndSwapChain;
+     D3D11On12CreateDevice;
++    leqWrapImage;
+ 
+   local:
+     *;
+diff --git a/src/d3d11/d3d11_leq.cpp b/src/d3d11/d3d11_leq.cpp
+new file mode 100644
+index 0000000..9f89e6f
+--- /dev/null
++++ b/src/d3d11/d3d11_leq.cpp
+@@ -0,0 +1,41 @@
++#include "d3d11_device.h"
++#include "d3d11_texture.h"
++
++using namespace dxvk;
++
++// Wraps a VkImage of another owner (an OpenXR swap chain image) as a render target texture. The image is in
++// COLOR_ATTACHMENT_OPTIMAL (with D3D11_BIND_DEPTH_STENCIL: DEPTH_STENCIL_ATTACHMENT_OPTIMAL) outside of DXVK command buffers, as OpenXR requires. The caller keeps the image alive.
++extern "C" DLLEXPORT HRESULT __stdcall leqWrapImage(
++        ID3D11Device*           pDevice,
++  const D3D11_TEXTURE2D_DESC*   pDesc,
++        uint64_t                Image,
++        ID3D11Texture2D**       ppTexture) {
++  if (!pDevice || !pDesc || !Image || !ppTexture)
++    return E_INVALIDARG;
++
++  D3D11_COMMON_TEXTURE_DESC desc = { };
++  desc.Width          = pDesc->Width;
++  desc.Height         = pDesc->Height;
++  desc.Depth          = 1;
++  desc.MipLevels      = pDesc->MipLevels;
++  desc.ArraySize      = pDesc->ArraySize;
++  desc.Format         = pDesc->Format;
++  desc.SampleDesc     = pDesc->SampleDesc;
++  desc.Usage          = D3D11_USAGE_DEFAULT;
++  desc.BindFlags      = pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL ? D3D11_BIND_DEPTH_STENCIL : D3D11_BIND_RENDER_TARGET;
++  desc.TextureLayout  = D3D11_TEXTURE_LAYOUT_UNDEFINED;
++
++  HRESULT hr = D3D11CommonTexture::NormalizeTextureProperties(&desc);
++
++  if (FAILED(hr))
++    return hr;
++
++  try {
++    Com<D3D11Texture2D> texture = new D3D11Texture2D(static_cast<D3D11Device*>(pDevice), &desc, 0, VkImage(Image));
++    *ppTexture = texture.ref();
++    return S_OK;
++  } catch (const DxvkError& e) {
++    Logger::err(e.message());
++    return E_FAIL;
++  }
++}
+diff --git a/src/d3d11/d3d11_shader.cpp b/src/d3d11/d3d11_shader.cpp
+index e50d360..c024672 100644
+--- a/src/d3d11/d3d11_shader.cpp
++++ b/src/d3d11/d3d11_shader.cpp
+@@ -61,6 +61,7 @@ namespace dxvk {
+           throw DxvkError(str::format("Failed to convert shader: ", m_key.toString()));
+ 
+         lowerBuiltIns(builder);
++        separateIntegerIo(builder);
+       }
+     }
+ 
+@@ -109,6 +110,41 @@ namespace dxvk {
+       const char* name;
+     };
+ 
++    // leq: the Adreno 740 driver (0.837.9) rejects a vertex shader that has float and integer outputs at one location, which
++    // D3D signatures have a lot (and Vulkan does not allow). Integers move up by 16 on both sides of every interface; the
++    // highest location in the shaders of Lone Echo is 13.
++    static void separateIntegerIo(dxbc_spv::ir::Builder& builder) {
++      using namespace dxbc_spv;
++      constexpr uint32_t Offset = 16u;
++
++      auto stage = findEntryPoint(builder).second;
++      small_vector<ir::SsaDef, 32u> decls;
++
++      for (auto iter = builder.getDeclarations().first; iter != builder.getDeclarations().second; iter++) {
++        bool in = iter->getOpCode() == ir::OpCode::eDclInput && stage != ir::ShaderStage::eVertex;
++        bool out = iter->getOpCode() == ir::OpCode::eDclOutput && stage != ir::ShaderStage::ePixel;
++
++        if (in || out)
++          decls.push_back(iter->getDef());
++      }
++
++      for (auto def : decls) {
++        auto op = builder.getOp(def);
++        auto index = op.getFirstLiteralOperandIndex();
++        auto location = uint32_t(op.getOperand(index));
++
++        if (location >= Offset) {
++          Logger::warn(str::format("leq: shader uses location ", location));
++          continue;
++        }
++
++        if (op.getType().getBaseType(0u).isIntType()) {
++          op.setOperand(index, location + Offset);
++          builder.rewriteOp(def, std::move(op));
++        }
++      }
++    }
++
+     static void lowerBuiltIns(dxbc_spv::ir::Builder& builder) {
+       using namespace dxbc_spv;
+ 
+diff --git a/src/d3d11/meson.build b/src/d3d11/meson.build
+index af2b7b2..96f2b89 100644
+--- a/src/d3d11/meson.build
++++ b/src/d3d11/meson.build
+@@ -41,6 +41,7 @@ d3d11_src = [
+   'd3d11_initializer.cpp',
+   'd3d11_input_layout.cpp',
+   'd3d11_interop.cpp',
++  'd3d11_leq.cpp',
+   'd3d11_main.cpp',
+   'd3d11_on_12.cpp',
+   'd3d11_options.cpp',
+diff --git a/src/dxgi/dxgi.sym b/src/dxgi/dxgi.sym
+index d527d64..e3f7986 100644
+--- a/src/dxgi/dxgi.sym
++++ b/src/dxgi/dxgi.sym
+@@ -5,6 +5,7 @@
+     CreateDXGIFactory;
+     DXGIDeclareAdapterRemovalSupport;
+     DXGIGetDebugInterface1;
++    leqSetVulkanExtensions;
+ 
+   local:
+     *;
+diff --git a/src/dxgi/dxgi_main.cpp b/src/dxgi/dxgi_main.cpp
+index 158a3c0..edd8b5d 100644
+--- a/src/dxgi/dxgi_main.cpp
++++ b/src/dxgi/dxgi_main.cpp
+@@ -21,6 +21,11 @@ namespace dxvk {
+   }
+ }
+ 
++namespace dxvk {
++  extern std::vector<std::string> g_leqInstanceExtensions;
++  extern std::vector<std::string> g_leqDeviceExtensions;
++}
++
+ extern "C" {
+   DLLEXPORT HRESULT __stdcall CreateDXGIFactory2(UINT Flags, REFIID riid, void **ppFactory) {
+     dxvk::Logger::warn("CreateDXGIFactory2: Ignoring flags");
+@@ -54,4 +59,15 @@ extern "C" {
+     return E_NOINTERFACE;
+   }
+ 
++
++  // Vulkan extensions the OpenXR runtime asks for. Must run before the first DXGI factory is created.
++  DLLEXPORT void __stdcall leqSetVulkanExtensions(
++          uint32_t      InstanceCount,
++    const char* const*  ppInstance,
++          uint32_t      DeviceCount,
++    const char* const*  ppDevice) {
++    dxvk::g_leqInstanceExtensions.assign(ppInstance, ppInstance + InstanceCount);
++    dxvk::g_leqDeviceExtensions.assign(ppDevice, ppDevice + DeviceCount);
++  }
++
+ }
+\ No newline at end of file
+diff --git a/src/dxvk/dxvk_cmdlist.h b/src/dxvk/dxvk_cmdlist.h
+index 585d1c1..148380c 100644
+--- a/src/dxvk/dxvk_cmdlist.h
++++ b/src/dxvk/dxvk_cmdlist.h
+@@ -618,7 +618,23 @@ namespace dxvk {
+     void cmdBindDescriptorSets(
+             DxvkCmdBuffer             cmdBuffer,
+       const VkBindDescriptorSetsInfo* info) {
+-      m_vkd->vkCmdBindDescriptorSets2KHR(getCmdBuffer(cmdBuffer), info);
++      if (m_vkd->vkCmdBindDescriptorSets2KHR) {
++        m_vkd->vkCmdBindDescriptorSets2KHR(getCmdBuffer(cmdBuffer), info);
++        return;
++      }
++
++      // Core form: one call per bind point named by the stage mask
++      if (info->stageFlags & VK_SHADER_STAGE_ALL_GRAPHICS) {
++        m_vkd->vkCmdBindDescriptorSets(getCmdBuffer(cmdBuffer), VK_PIPELINE_BIND_POINT_GRAPHICS,
++          info->layout, info->firstSet, info->descriptorSetCount, info->pDescriptorSets,
++          info->dynamicOffsetCount, info->pDynamicOffsets);
++      }
++
++      if (info->stageFlags & VK_SHADER_STAGE_COMPUTE_BIT) {
++        m_vkd->vkCmdBindDescriptorSets(getCmdBuffer(cmdBuffer), VK_PIPELINE_BIND_POINT_COMPUTE,
++          info->layout, info->firstSet, info->descriptorSetCount, info->pDescriptorSets,
++          info->dynamicOffsetCount, info->pDynamicOffsets);
++      }
+     }
+ 
+ 
+@@ -1023,7 +1039,13 @@ namespace dxvk {
+     void cmdPushConstants(
+             DxvkCmdBuffer           cmdBuffer,
+       const VkPushConstantsInfo*    info) {
+-      m_vkd->vkCmdPushConstants2KHR(getCmdBuffer(cmdBuffer), info);
++      if (m_vkd->vkCmdPushConstants2KHR) {
++        m_vkd->vkCmdPushConstants2KHR(getCmdBuffer(cmdBuffer), info);
++        return;
++      }
++
++      m_vkd->vkCmdPushConstants(getCmdBuffer(cmdBuffer), info->layout,
++        info->stageFlags, info->offset, info->size, info->pValues);
+     }
+ 
+ 
+diff --git a/src/dxvk/dxvk_compute.cpp b/src/dxvk/dxvk_compute.cpp
+index 2547e90..13271a7 100644
+--- a/src/dxvk/dxvk_compute.cpp
++++ b/src/dxvk/dxvk_compute.cpp
+@@ -121,7 +121,7 @@ namespace dxvk {
+ 
+     VkPipeline pipeline = VK_NULL_HANDLE;
+     VkResult vr = vk->vkCreateComputePipelines(vk->device(),
+-          VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
++          m_device->pipelineCache(), 1, &info, nullptr, &pipeline);
+ 
+     if (vr != VK_SUCCESS) {
+       Logger::err(str::format("DxvkComputePipeline: Failed to compile pipeline: ", vr));
+diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
+index 28741ea..93d43e5 100644
+--- a/src/dxvk/dxvk_context.cpp
++++ b/src/dxvk/dxvk_context.cpp
+@@ -10,6 +10,29 @@
+ 
+ namespace dxvk {
+   
++  // leq: with LEQ_TRACE=N in the environment, logs every draw, dispatch, clear, copy and resolve of the N-th frame (a frame
++  // is counted from one dispatch of the compute shader that the engine runs once a frame, or any first dispatch, to the next)
++  static uint32_t s_leqTraceFrame = 0u;
++  void leqDumpAllocations(DxvkDevice* device);
++  bool leqViewCheck();
++  uint32_t leqViewState(VkImageView view);
++  std::string leqViewText(VkImageView view);
++  static bool leqTrace(bool newFrame = false) {
++    static bool s_active = false;  // LEQ_TRACE: number of the frame to trace, or "now" at any time (test command env)
++    if (unlikely(newFrame)) {
++      const char* wanted = std::getenv("LEQ_TRACE");
++      s_leqTraceFrame += 1u;
++      s_active = wanted && (!std::strcmp(wanted, "now") || std::strtoul(wanted, nullptr, 10) == s_leqTraceFrame);
++      if (s_active)
++        ::setenv("LEQ_TRACE", "0", 1);
++    }
++    return s_active;
++  }
++  static std::string leqImage(const Rc<DxvkImage>& image) {
++    if (image == nullptr) return "-";
++    return str::format(std::hex, uint64_t(uintptr_t(image.ptr())) & 0xffffffffu, std::dec, "(", image->info().extent.width, "x", image->info().extent.height, " ", image->info().format, " x", uint32_t(image->info().sampleCount), ")");
++  }
++
+   DxvkContext::DxvkContext(const Rc<DxvkDevice>& device)
+   : m_device      (device),
+     m_common      (&device->m_objects),
+@@ -325,6 +348,8 @@ namespace dxvk {
+           VkImageAspectFlags    clearAspects,
+           VkClearValue          clearValue,
+           VkImageAspectFlags    discardAspects) {
++    if (unlikely(leqTrace()))
++      Logger::info(str::format("LEQTRACE clear ", leqImage(attachment.view->image()), " aspects ", clearAspects, " discard ", discardAspects, " ", clearValue.color.float32[0], " ", clearValue.color.float32[1], " ", clearValue.color.float32[2]));
+     // Make sure the color components are ordered correctly
+     if (clearAspects & VK_IMAGE_ASPECT_COLOR_BIT) {
+       clearValue.color = util::swizzleClearColor(clearValue.color,
+@@ -392,6 +417,8 @@ namespace dxvk {
+           VkExtent3D            extent,
+           VkImageAspectFlags    aspect,
+           VkClearValue          value) {
++    if (unlikely(leqTrace()))
++      Logger::info(str::format("LEQTRACE clearview ", leqImage(imageView->image()), " ", offset.x, ",", offset.y, " ", extent.width, "x", extent.height, " ", value.color.float32[0], " ", value.color.float32[1], " ", value.color.float32[2]));
+     const VkImageUsageFlags viewUsage = imageView->info().usage;
+ 
+     if (aspect & VK_IMAGE_ASPECT_COLOR_BIT) {
+@@ -515,6 +542,8 @@ namespace dxvk {
+           VkImageSubresourceLayers srcSubresource,
+           VkOffset3D            srcOffset,
+           VkExtent3D            extent) {
++    if (unlikely(leqTrace()))
++      Logger::info(str::format("LEQTRACE copy ", leqImage(dstImage), " from ", leqImage(srcImage), " ", extent.width, "x", extent.height));
+     if (this->copyImageClear(dstImage, dstSubresource, dstOffset, extent, srcImage, srcSubresource)
+      || this->copyImageInline(*dstImage, dstSubresource, dstOffset, *srcImage, srcSubresource, srcOffset, extent))
+       return;
+@@ -822,6 +851,10 @@ namespace dxvk {
+           uint32_t x,
+           uint32_t y,
+           uint32_t z) {
++    if (unlikely(leqTrace(x == 2u && y == 2u && z == 2u)) && x == 2u && y == 2u && z == 2u)
++      leqDumpAllocations(m_device.ptr());
++    if (unlikely(leqTrace()))
++      Logger::info(str::format("LEQTRACE dispatch ", x, " ", y, " ", z, " cs ", m_state.cp.shaders.cs != nullptr ? m_state.cp.shaders.cs->debugName() : "-"));
+     if (this->commitComputeState<false>()) {
+       m_queryManager.beginQueries(m_cmd,
+         VK_QUERY_TYPE_PIPELINE_STATISTICS);
+@@ -1250,7 +1283,13 @@ namespace dxvk {
+           VkFilter                  filter) {
+     if (imageView->info().mipCount <= 1)
+       return;
+-    
++
++    // leq: LEQ_MIPS=0, only for captures: RenderDoc Meta Fork gives no counters of
++    // a frame at all when there are draws of this function in it.
++    static const bool s_mips = env::getEnvVar("LEQ_MIPS") != "0";
++    if (!s_mips)
++      return;
++
+     this->endCurrentPass(true);
+ 
+     // Check whether we can use the single-pass mip gen compute shader. Its main
+@@ -1574,6 +1613,14 @@ namespace dxvk {
+           uint32_t                  count,
+     const T*                        draws) {
+     if (this->commitGraphicsState<Indexed, false>()) {
++      if (unlikely(leqTrace())) {
++        for (uint32_t i = 0; i < count; i++) {
++          if constexpr (Indexed)
++            Logger::info(str::format("LEQTRACE   indices ", draws[i].indexCount, " instances ", draws[i].instanceCount, " first ", draws[i].firstIndex, " vertex ", draws[i].vertexOffset, " instance ", draws[i].firstInstance));
++          else
++            Logger::info(str::format("LEQTRACE   vertices ", draws[i].vertexCount, " instances ", draws[i].instanceCount, " first ", draws[i].firstVertex, " instance ", draws[i].firstInstance));
++        }
++      }
+       if (count == 1u) {
+         // Most common case, just emit a single draw
+         if constexpr (Indexed) {
+@@ -1827,6 +1874,8 @@ namespace dxvk {
+           VkFormat                  format,
+           VkResolveModeFlagBits     mode,
+           VkResolveModeFlagBits     stencilMode) {
++    if (unlikely(leqTrace()))
++      Logger::info(str::format("LEQTRACE resolve ", leqImage(dstImage), " from ", leqImage(srcImage), " format ", format, " mode ", uint32_t(mode)));
+     auto formatInfo = lookupFormatInfo(format);
+ 
+     // Normalize resolve modes to available subresources
+@@ -7127,6 +7176,15 @@ namespace dxvk {
+                   if (likely(!res.imageView->isMultisampled() || binding.isMultisampled())) {
+                     descriptorInfo = descriptor->legacy;
+ 
++                    if (unlikely(leqViewCheck()) && leqViewState(descriptorInfo.image.imageView) != 1u) {
++                      Logger::err(str::format("LEQVIEW bad view ", std::hex, uint64_t(descriptorInfo.image.imageView), std::dec,
++                        " state ", leqViewState(descriptorInfo.image.imageView), " layout ", uint32_t(descriptorInfo.image.imageLayout),
++                        " image ", leqImage(res.imageView->image()), " refs view type ", uint32_t(binding.getViewType()), " own type ", uint32_t(res.imageView->type()),
++                        " mip ", uint32_t(res.imageView->info().mipIndex), "+", uint32_t(res.imageView->info().mipCount),
++                        " slot ", binding.getResourceIndex(), " frame ", s_leqTraceFrame, " versions ", res.imageView->leqVersions(),
++                        " storage image ", std::hex, uint64_t(res.imageView->image()->storage()->getImageInfo().image), " destroyed: ", leqViewText(descriptorInfo.image.imageView)));
++                    }
++
+                     trackImageViewBinding<TrackBindings, false>(binding, *res.imageView);
+                   } else if (m_device->config().enableImplicitResolves) {
+                     auto view = m_implicitResolves.getResolveView(*res.imageView, m_trackingId);
+@@ -8254,6 +8312,19 @@ namespace dxvk {
+   
+   template<bool Indexed, bool Indirect, bool Resolve>
+   bool DxvkContext::commitGraphicsState() {
++    if (unlikely(leqTrace())) {
++      std::string targets;
++      for (uint32_t i = 0; i < MaxNumRenderTargets; i++) {
++        if (m_state.om.renderTargets.color[i].view != nullptr)
++          targets += " " + leqImage(m_state.om.renderTargets.color[i].view->image());
++      }
++      if (m_state.om.renderTargets.depth.view != nullptr)
++        targets += " depth " + leqImage(m_state.om.renderTargets.depth.view->image());
++      const auto& vp = m_state.vp.viewports[0];
++      const auto& sc = m_state.vp.scissorRects[0];
++      Logger::info(str::format("LEQTRACE draw", Indexed ? "" : " nonindexed", Indirect ? " indirect" : "", " vs ", m_state.gp.shaders.vs != nullptr ? m_state.gp.shaders.vs->debugName() : "-", " fs ", m_state.gp.shaders.fs != nullptr ? m_state.gp.shaders.fs->debugName() : "-",
++        targets, " viewport ", vp.x, ",", vp.y, " ", vp.width, "x", vp.height, " scissor ", sc.offset.x, ",", sc.offset.y, " ", sc.extent.width, "x", sc.extent.height));
++    }
+     if (m_flags.test(DxvkContextFlag::GpDirtyPipeline)) {
+       if (unlikely(!this->updateGraphicsPipeline()))
+         return false;
+diff --git a/src/dxvk/dxvk_device.cpp b/src/dxvk/dxvk_device.cpp
+index 0ac710c..860aae4 100644
+--- a/src/dxvk/dxvk_device.cpp
++++ b/src/dxvk/dxvk_device.cpp
+@@ -16,6 +16,7 @@ namespace dxvk {
+     m_instance          (instance),
+     m_adapter           (adapter),
+     m_vkd               (vkd),
++    m_pipelineCache     (vkd),
+     m_debugFlags        (instance->debugFlags()),
+     m_queues            (queues),
+     m_features          (caps.getFeatures()),
+@@ -321,7 +322,7 @@ namespace dxvk {
+     VkPipeline pipeline = VK_NULL_HANDLE;
+ 
+     VkResult vr = m_vkd->vkCreateComputePipelines(m_vkd->device(),
+-      VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline);
++      pipelineCache(), 1, &pipelineInfo, nullptr, &pipeline);
+ 
+     if (vr)
+       throw DxvkError(str::format("Failed to create built-in compute pipeline: ", vr));
+@@ -494,7 +495,7 @@ namespace dxvk {
+     VkPipeline pipeline = VK_NULL_HANDLE;
+ 
+     VkResult vr = m_vkd->vkCreateGraphicsPipelines(m_vkd->device(),
+-      VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline);
++      pipelineCache(), 1, &pipelineInfo, nullptr, &pipeline);
+ 
+     if (vr)
+       throw DxvkError(str::format("Failed to create built-in graphics pipeline: ", vr));
+@@ -738,6 +739,9 @@ namespace dxvk {
+     m_shaderOptions.minStorageBufferAlignment =
+       m_properties.core.properties.limits.minStorageBufferOffsetAlignment;
+ 
++    if (env::getEnvVar("LEQ_SSBO") != "0")
++      m_shaderOptions.flags.set(DxvkShaderCompileFlag::StorageBufferReads);
++
+     if (m_features.vk12.shaderFloat16)
+       m_shaderOptions.flags.set(DxvkShaderCompileFlag::Supports16BitArithmetic);
+ 
+@@ -834,7 +838,9 @@ namespace dxvk {
+ 
+     if (m_properties.vk12.shaderDenormFlushToZeroFloat16)
+       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsDenormFlush16);
+-    if (m_properties.vk12.shaderDenormFlushToZeroFloat32)
++    // Adreno 740, driver 0.837.9: with DenormFlushToZero for 32 bit every float to integer conversion of
++    // a fragment shader gives 0, so do not ask for it there
++    if (m_properties.vk12.shaderDenormFlushToZeroFloat32 && !m_adapter->matchesDriver(VK_DRIVER_ID_QUALCOMM_PROPRIETARY))
+       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsDenormFlush32);
+     if (m_properties.vk12.shaderDenormFlushToZeroFloat64)
+       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsDenormFlush64);
+diff --git a/src/dxvk/dxvk_device.h b/src/dxvk/dxvk_device.h
+index a394c83..96c3c3a 100644
+--- a/src/dxvk/dxvk_device.h
++++ b/src/dxvk/dxvk_device.h
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include "dxvk_pipeline_cache.h"
+ #include "dxvk_adapter.h"
+ #include "dxvk_buffer.h"
+ #include "dxvk_compute.h"
+@@ -110,6 +111,13 @@ namespace dxvk {
+       return m_instance->vki();
+     }
+     
++    /**
++     * \brief leq: pipeline cache, to pass to one create call
++     */
++    DxvkPipelineCacheFile::Use pipelineCache() {
++      return DxvkPipelineCacheFile::Use(m_pipelineCache);
++    }
++
+     /**
+      * \brief Logical device handle
+      * \returns The device handle
+@@ -750,6 +758,7 @@ namespace dxvk {
+     Rc<DxvkInstance>            m_instance;
+     Rc<DxvkAdapter>             m_adapter;
+     Rc<vk::DeviceFn>            m_vkd;
++    DxvkPipelineCacheFile       m_pipelineCache;
+     D3DKMT_HANDLE               m_kmtLocal = 0;
+ 
+     DxvkDebugFlags              m_debugFlags;
+diff --git a/src/dxvk/dxvk_device_info.cpp b/src/dxvk/dxvk_device_info.cpp
+index 0720e78..a67f30b 100644
+--- a/src/dxvk/dxvk_device_info.cpp
++++ b/src/dxvk/dxvk_device_info.cpp
+@@ -1083,7 +1083,7 @@ namespace dxvk {
+ 
+       /* Maintenance features, relied on in various parts of the code */
+       ENABLE_EXT_FEATURE(khrMaintenance5, maintenance5, true),
+-      ENABLE_EXT_FEATURE(khrMaintenance6, maintenance6, true),
++      ENABLE_EXT_FEATURE(khrMaintenance6, maintenance6, false),
+       ENABLE_EXT_FEATURE(khrMaintenance7, maintenance7, false),
+       ENABLE_EXT_FEATURE(khrMaintenance8, maintenance8, false),
+       ENABLE_EXT_FEATURE(khrMaintenance9, maintenance9, false),
+diff --git a/src/dxvk/dxvk_device_info.h b/src/dxvk/dxvk_device_info.h
+index 5776f3c..18f6d34 100644
+--- a/src/dxvk/dxvk_device_info.h
++++ b/src/dxvk/dxvk_device_info.h
+@@ -174,7 +174,7 @@ namespace dxvk {
+     VkExtensionProperties khrExternalMemoryWin32            = vk::makeExtension(VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME);
+     VkExtensionProperties khrExternalSemaphoreWin32         = vk::makeExtension(VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME);
+     VkExtensionProperties khrIncrementalPresent             = vk::makeExtension(VK_KHR_INCREMENTAL_PRESENT_EXTENSION_NAME);
+-    VkExtensionProperties khrLoadStoreOpNone                = vk::makeExtension(VK_KHR_LOAD_STORE_OP_NONE_EXTENSION_NAME);
++    VkExtensionProperties khrLoadStoreOpNone                = vk::makeExtension(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);  // leq: Quest 3 has the EXT name only; same values
+     VkExtensionProperties khrMaintenance5                   = vk::makeExtension(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
+     VkExtensionProperties khrMaintenance6                   = vk::makeExtension(VK_KHR_MAINTENANCE_6_EXTENSION_NAME);
+     VkExtensionProperties khrMaintenance7                   = vk::makeExtension(VK_KHR_MAINTENANCE_7_EXTENSION_NAME);
+diff --git a/src/dxvk/dxvk_graphics.cpp b/src/dxvk/dxvk_graphics.cpp
+index e3f110d..3ed3e83 100644
+--- a/src/dxvk/dxvk_graphics.cpp
++++ b/src/dxvk/dxvk_graphics.cpp
+@@ -252,7 +252,7 @@ namespace dxvk {
+     info.basePipelineIndex    = -1;
+ 
+     VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(),
+-      VK_NULL_HANDLE, 1, &info, nullptr, &m_pipeline);
++      m_device->pipelineCache(), 1, &info, nullptr, &m_pipeline);
+ 
+     if (vr)
+       throw DxvkError("Failed to create vertex input pipeline library");
+@@ -563,7 +563,7 @@ namespace dxvk {
+     info.basePipelineIndex    = -1;
+ 
+     VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(),
+-      VK_NULL_HANDLE, 1, &info, nullptr, &m_pipeline);
++      m_device->pipelineCache(), 1, &info, nullptr, &m_pipeline);
+ 
+     if (vr)
+       throw DxvkError("Failed to create vertex input pipeline library");
+@@ -1124,6 +1124,7 @@ namespace dxvk {
+         // a state cache worker and the current thread needs priority.
+         bool canCreateBasePipeline = this->canCreateBasePipeline(state);
+         instance = this->createInstance(state, canCreateBasePipeline);
++        m_manager->m_states.add(m_shaders, state);
+ 
+         // Unlock here since we may dispatch the pipeline to a worker,
+         // which will then acquire it to increment the use counter.
+@@ -1430,7 +1431,7 @@ namespace dxvk {
+       flags.pNext = std::exchange(info.pNext, &flags);
+ 
+     VkPipeline pipeline = VK_NULL_HANDLE;
+-    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
++    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), m_device->pipelineCache(), 1, &info, nullptr, &pipeline);
+ 
+     if (vr && vr != VK_PIPELINE_COMPILE_REQUIRED_EXT)
+       Logger::err(str::format("DxvkGraphicsPipeline: Failed to create base pipeline: ", vr));
+@@ -1535,7 +1536,7 @@ namespace dxvk {
+       flags.pNext = std::exchange(info.pNext, &flags);
+ 
+     VkPipeline pipeline = VK_NULL_HANDLE;
+-    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
++    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), m_device->pipelineCache(), 1, &info, nullptr, &pipeline);
+ 
+     if (vr != VK_SUCCESS) {
+       Logger::err(str::format("DxvkGraphicsPipeline: Failed to compile pipeline: ", vr));
+diff --git a/src/dxvk/dxvk_image.h b/src/dxvk/dxvk_image.h
+index 5dac215..596af97 100644
+--- a/src/dxvk/dxvk_image.h
++++ b/src/dxvk/dxvk_image.h
+@@ -173,6 +173,8 @@ namespace dxvk {
+       return handle(m_key.viewType);
+     }
+ 
++    std::string leqVersions() const;  // leq: version of the view / of the image, for the check of dead views
++
+     /**
+      * \brief Image view handle for a given view type
+      *
+@@ -966,6 +968,11 @@ namespace dxvk {
+   }
+ 
+ 
++  inline std::string DxvkImageView::leqVersions() const {
++    return str::format(m_version, "/", m_image->m_version);
++  }
++
++
+   inline VkImageLayout DxvkImageView::getLayout() const {
+     return m_image->pickLayout(m_key.layout);
+   }
+diff --git a/src/dxvk/dxvk_leq_slices.h b/src/dxvk/dxvk_leq_slices.h
+new file mode 100644
+index 0000000..10b2eba
+--- /dev/null
++++ b/src/dxvk/dxvk_leq_slices.h
+@@ -0,0 +1,69 @@
++#pragma once
++// The light grid of the game has 16 depth slices of equal size between the near and the far plane. The far plane is at 57 km,
++// so everything lies in slice 0 and each pixel tests all lights of its tile. Here the slices end at LEQ_SLICE metres instead,
++// in the shaders that write the grid and in those that read it; what is farther lies in the last slice.
++// The engine must use the same number (cgcomputelighting.cpp).
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <map>
++#include <set>
++#include <vector>
++
++namespace dxvk {
++inline std::vector<uint32_t> leqSlices(const std::vector<uint32_t>& c, float metres) {
++  using U = uint32_t;
++  if (!(metres > 0.0f) || c.size() < 5 || c[0] != 0x07230203) return c;
++  auto each = [&c](auto f) {
++    for (size_t i = 5; i < c.size(); ) {
++      const U n = c[i] >> 16;
++      if (!n || n > c.size() - i) return false;
++      f(i, c[i] & 65535, n, c.data() + i + 1);
++      i += n;
++    }
++    return true;
++  };
++  std::map<U, U> value;                 // integer and float constants
++  std::map<U, std::pair<U, U>> row;     // id -> (buffer, 0 near | 1 far | 9 the whole row 93)
++  std::map<U, std::pair<U, U>> range;   // far - near -> (word index of the instruction, 0)
++  std::set<U> scale, share, clamped;
++  std::map<U, size_t> clampAt;
++  std::vector<size_t> rangeWords, clampWords;
++  U f32 = 0; size_t functions = 0; bool hit = false;
++  bool ok = each([&](size_t i, U op, U n, const U* a) {
++    if (op == 22 && a[1] == 32) f32 = a[0];
++    if (op == 43 && n == 4) value[a[1]] = a[2];
++    if (op == 54 && !functions) functions = i;
++    if (op == 65 && n >= 5) {
++      const U last = a[n - 2], prev = a[n - 3];
++      if (n >= 6 && value.count(prev) && value[prev] == 93 && value.count(last) && value[last] < 2) row[a[1]] = { a[2], value[last] };
++      else if (value.count(last) && value[last] == 93) row[a[1]] = { a[2], 9 };
++    }
++    if ((op == 61 || op == 124) && row.count(a[2])) row[a[1]] = row[a[2]];
++    if (op == 81 && n == 5 && row.count(a[2]) && row[a[2]].second == 9 && a[3] < 2) row[a[1]] = { row[a[2]].first, a[3] };
++    if (op == 131 && row.count(a[2]) && row.count(a[3]) && row[a[2]].first == row[a[3]].first
++        && row[a[2]].second == 1 && row[a[3]].second == 0) { range[a[1]] = { U(i), 0 }; rangeWords.push_back(i + 3); }
++    if (op == 136 && range.count(a[3])) { if (value.count(a[2])) scale.insert(a[1]); else share.insert(a[1]); }  // 1 / range | depth / range
++    if (op == 133 && (scale.count(a[2]) || scale.count(a[3]))) share.insert(a[1]);
++    if (op == 12 && n == 8 && a[3] == 81 && share.count(a[4])) { clamped.insert(a[1]); clampAt[a[1]] = i + 7; }
++    if (op == 133) for (int k = 2; k < 4; ++k)
++      if (clamped.count(a[k]) && value.count(a[5 - k]) && value[a[5 - k]] == 0x41800000u) { hit = true; clampWords.push_back(clampAt[a[k]]); }
++  });
++  if (!ok || !hit || !f32 || !functions) return c;
++  std::vector<U> d = c;
++  const U end = d[3]++, most = d[3]++;
++  for (size_t w : rangeWords) d[w] = end;
++  for (size_t w : clampWords) d[w] = most;   // 16 x .99999 is still slice 15
++  U bits; std::memcpy(&bits, &metres, 4);
++  float top = 0.99999f; U tbits; std::memcpy(&tbits, &top, 4);
++  const U add[] = { (4u << 16) | 43u, f32, end, bits, (4u << 16) | 43u, f32, most, tbits };
++  d.insert(d.begin() + functions, add, add + 8);
++  return d;
++}
++
++// LEQ_SLICE=0: as on the PC
++inline float leqSliceMetres() {
++  static const float s = [] { const char* e = std::getenv("LEQ_SLICE"); return e ? float(std::atof(e)) : 16.0f; }();
++  return s;
++}
++}
+diff --git a/src/dxvk/dxvk_leq_spirv.h b/src/dxvk/dxvk_leq_spirv.h
+new file mode 100644
+index 0000000..a5cb5b1
+--- /dev/null
++++ b/src/dxvk/dxvk_leq_spirv.h
+@@ -0,0 +1,148 @@
++#pragma once
++
++// leq: experiments on the finished SPIR-V of a pipeline, to find out what a part of the shaders costs on the headset.
++// LEQ_SPV in the environment, a list of words; read once, so each setting needs a new start of the game (its pipelines are compiled then):
++//   noclip   the clip and cull distance of vertex shaders become an output that nobody reads (each eye may draw over the border of the other)
++//   psflat   pixel shaders write constants (wrong picture; full-screen passes too: read the time of one pass)
++//   psin     as psflat, but the shader reads all its inputs: the price of the interpolated values
++//   pstex    every texture read in pixel shaders gives a constant; all else stays
++//   pstlod, pstimp  the same for the reads with an explicit / implicit level only
++//   fast, psfast    all / pixel shaders without SignedZeroInfNanPreserve and NoContraction: the compiler may fold and join float operations as in GLSL
++//   pshalf   float results in pixel shaders may be computed with 16 bits
++
++#include <cstdlib>
++#include <cstring>
++#include <map>
++#include <set>
++#include <vector>
++
++#include "dxvk_leq_slices.h"
++
++namespace dxvk {
++
++  inline bool leqSpvOption(const char* name) {
++    static const char* s_list = std::getenv("LEQ_SPV");
++    return s_list && std::strstr(s_list, name);
++  }
++
++  inline std::vector<uint32_t> leqFlatPixelShader(uint32_t version, const std::set<uint32_t>& locations) {
++    // ids: 1 main, 2 void, 3 function type, 4 float, 5 vec4, 6 pointer, 7 constant, 8 vec4 constant, 9 label, 10... outputs
++    std::vector<uint32_t> c = { 0x07230203u, version, 0u, 10u + uint32_t(locations.size()), 0u };
++    auto op = [&c] (uint32_t code, std::initializer_list<uint32_t> args) { c.push_back((uint32_t(args.size() + 1u) << 16) | code); c.insert(c.end(), args); };
++    op(17, { 1u }); op(14, { 0u, 1u });                      // Shader; Logical GLSL450
++    c.push_back(((5u + uint32_t(locations.size())) << 16) | 15u); c.insert(c.end(), { 4u, 1u, 0x6e69616du, 0u });  // Fragment "main"
++    for (uint32_t i = 0; i < locations.size(); i++) c.push_back(10u + i);
++    op(16, { 1u, 7u });                                      // OriginUpperLeft
++    uint32_t id = 10u; for (uint32_t l : locations) op(71, { id++, 30u, l });
++    op(19, { 2u }); op(33, { 3u, 2u }); op(22, { 4u, 32u }); op(23, { 5u, 4u, 4u }); op(32, { 6u, 3u, 5u });
++    op(43, { 4u, 7u, 0x3e800000u }); op(44, { 5u, 8u, 7u, 7u, 7u, 7u });
++    for (uint32_t i = 0; i < locations.size(); i++) op(59, { 6u, 10u + i, 3u });
++    op(54, { 2u, 1u, 0u, 3u }); op(248, { 9u });
++    for (uint32_t i = 0; i < locations.size(); i++) op(62, { 10u + i, 8u });
++    op(253, { }); op(56, { });
++    return c;
++  }
++
++  // The module with another main: loads all float inputs, adds them up and writes the sum to each output
++  inline std::vector<uint32_t> leqInputPixelShader(const std::vector<uint32_t>& code) {
++    std::vector<uint32_t> out(code.begin(), code.begin() + 5); uint32_t bound = code[3], entry = 0u, voidType = 0u, fnType = 0u, floatType = 0u; size_t functions = code.size();
++    std::set<uint32_t> defined; std::map<uint32_t, uint32_t> size; std::map<uint32_t, std::pair<uint32_t, uint32_t>> pointers; std::vector<std::pair<uint32_t, uint32_t>> in, outs;
++    for (size_t i = 5u; i < code.size(); i += code[i] >> 16) {
++      const uint32_t op = code[i] & 0xffffu, * a = &code[i + 1u];
++      if (op == 54u) { functions = i; break; }
++      if (op == 15u) entry = a[1];
++      if (op == 19u) voidType = a[0];
++      if (op == 33u && a[1] == voidType && (code[i] >> 16) == 3u) fnType = a[0];
++      if (op == 22u && a[1] == 32u) { floatType = a[0]; size[a[0]] = 1u; }
++      if (op == 23u && size.count(a[1])) size[a[0]] = a[2];
++      if (op == 32u) pointers[a[0]] = { a[1], a[2] };
++      if ((op >= 19u && op <= 33u) || op == 11u) defined.insert(a[0]);
++      if ((op >= 41u && op <= 52u) || op == 59u || op == 1u) defined.insert(a[1]);
++      if (op == 59u && size.count(pointers[a[0]].second)) { if (a[2] == 1u) in.push_back({ a[1], pointers[a[0]].second }); if (a[2] == 3u) outs.push_back({ a[1], pointers[a[0]].second }); }
++    }
++    if (!fnType || outs.empty()) return code;
++    defined.insert(entry);
++    for (size_t i = 5u; i < functions; i += code[i] >> 16) {
++      const uint32_t op = code[i] & 0xffffu;
++      if ((op == 5u || op == 6u || op == 71u || op == 72u || op == 16u) && !defined.count(code[i + 1u])) continue;
++      out.insert(out.end(), code.begin() + i, code.begin() + i + (code[i] >> 16));
++    }
++    auto op = [&out] (uint32_t c, std::initializer_list<uint32_t> args) { out.push_back((uint32_t(args.size() + 1u) << 16) | c); out.insert(out.end(), args); };
++    op(54, { voidType, entry, 0u, fnType }); op(248, { bound++ }); uint32_t sum = 0u;
++    for (auto& v : in) {
++      const uint32_t value = bound++; op(61, { v.second, value, v.first });
++      for (uint32_t k = 0; k < size[v.second]; k++) {
++        uint32_t x = value; if (size[v.second] > 1u) { x = bound++; op(81, { floatType, x, value, k }); }
++        if (sum) { const uint32_t t = bound++; op(129, { floatType, t, sum, x }); sum = t; } else sum = x;
++      }
++    }
++    if (!sum) return code;
++    for (auto& v : outs) {
++      uint32_t x = sum; const uint32_t n = size[v.second];
++      if (n > 1u) { x = bound++; out.push_back(((3u + n) << 16) | 80u); out.push_back(v.second); out.push_back(x); out.insert(out.end(), n, sum); }
++      op(62, { v.first, x });
++    }
++    op(253, { }); op(56, { }); out[3] = bound;
++    return out;
++  }
++
++  inline std::vector<uint32_t> leqPatchSpirv(std::vector<uint32_t> code) {
++    static const bool noClip = leqSpvOption("noclip"), s_flat = leqSpvOption("psflat"), s_half = leqSpvOption("pshalf"), s_in = leqSpvOption("psin"), s_lod = leqSpvOption("pstlod"), s_imp = leqSpvOption("pstimp"), s_tex = leqSpvOption("pstex") || s_lod || s_imp, s_fastAll = leqSpvOption(",fast") || leqSpvOption("+fast"), s_fast = s_fastAll || leqSpvOption("psfast");
++    if ((!noClip && !s_flat && !s_half && !s_in && !s_tex && !s_fast) || code.size() < 5u) return code;
++
++    uint32_t model = ~0u; size_t types = 0u; bool depth = false;
++    std::map<uint32_t, uint32_t> location; std::set<uint32_t> floats, floatPointers, targets, relaxed; size_t outputs = 0u;
++
++    for (size_t i = 5u; i < code.size(); i += code[i] >> 16) {
++      const uint32_t op = code[i] & 0xffffu, * a = &code[i + 1u];
++      if (!(code[i] >> 16)) return code;
++      if (op == 15u) model = a[0];
++      if (op == 71u && a[1] == 11u) {
++        depth |= a[2] == 22u;  // FragDepth
++        if (noClip && model == 0u && (a[2] == 3u || a[2] == 4u)) { code[i + 2u] = 30u; code[i + 3u] += 27u; }  // BuiltIn Clip/CullDistance -> Location 30/31
++      } else if (op == 71u && a[1] == 30u) location[a[0]] = a[2];
++      if (op >= 19u && op <= 39u && !types) types = i;
++      if (op == 22u && a[1] == 32u) floats.insert(a[0]);
++      if (op == 23u && floats.count(a[1])) floats.insert(a[0]);
++      if (op == 32u && a[1] == 3u && floats.count(a[2])) floatPointers.insert(a[0]);
++      if (op == 59u && a[2] == 3u) { outputs++; if (floatPointers.count(a[0]) && location.count(a[1])) targets.insert(location[a[1]]); }
++      const bool arithmetic = op == 12u || (op >= 77u && op <= 81u) || (op >= 86u && op <= 98u) || op == 127u || op == 129u || op == 131u || op == 133u || op == 136u || (op >= 140u && op <= 148u) || op == 169u || op == 245u || (op >= 207u && op <= 215u);
++      if (s_half && model == 4u && arithmetic && floats.count(a[0])) relaxed.insert(a[1]);
++    }
++
++    if (s_fast && (model == 4u || s_fastAll)) {
++      std::vector<uint32_t> out(code.begin(), code.begin() + 5);
++      for (size_t i = 5u; i < code.size(); i += code[i] >> 16) {
++        const uint32_t op = code[i] & 0xffffu, * a = &code[i + 1u];
++        if ((op == 16u && a[1] == 4461u) || (op == 17u && a[0] == 4466u) || (op == 71u && a[1] == 42u)) continue;
++        out.insert(out.end(), code.begin() + i, code.begin() + i + (code[i] >> 16));
++      }
++      types -= code.size() - out.size(); code = std::move(out);  // all of it stands before the types
++    }
++
++    if (s_flat && model == 4u && !depth && !targets.empty() && targets.size() == outputs) return leqFlatPixelShader(code[1], targets);
++
++    if (s_in && model == 4u && !depth && !targets.empty() && targets.size() == outputs) return leqInputPixelShader(code);
++
++    if (s_tex && model == 4u) {  // OpImageSample... (87 to 90), OpImageFetch, OpImageGather -> OpCompositeConstruct of a constant 0.25
++      uint32_t quarter = code[3], vec4 = 0u, f32 = 0u; std::vector<uint32_t> out(code.begin(), code.begin() + 5); bool made = false;
++      for (size_t i = 5u; i < code.size(); i += code[i] >> 16) {
++        const uint32_t op = code[i] & 0xffffu;
++        if (op == 22u && code[i + 2u] == 32u) f32 = code[i + 1u];
++        if (op == 23u && code[i + 2u] == f32 && code[i + 3u] == 4u) vec4 = code[i + 1u];
++        if (op == 54u && !made) { made = true; if (!f32) return code; out.insert(out.end(), { (4u << 16) | 43u, f32, quarter, 0x3e800000u }); }
++        if (((op >= 87u && op <= 90u) || op == 95u || op == 96u) && (!s_lod || op == 88u || op == 90u) && (!s_imp || op == 87u || op == 89u) && code[i + 1u] == vec4) out.insert(out.end(), { (7u << 16) | 80u, vec4, code[i + 2u], quarter, quarter, quarter, quarter });
++        else out.insert(out.end(), code.begin() + i, code.begin() + i + (code[i] >> 16));
++      }
++      out[3] += 1u;
++      return out;
++    }
++
++    if (!relaxed.empty() && types) {
++      std::vector<uint32_t> d; for (uint32_t id : relaxed) d.insert(d.end(), { (3u << 16) | 71u, id, 0u });
++      code.insert(code.begin() + types, d.begin(), d.end());
++    }
++    return code;
++  }
++
++}
+diff --git a/src/dxvk/dxvk_memory.cpp b/src/dxvk/dxvk_memory.cpp
+index 31c1164..ca0b5ac 100644
+--- a/src/dxvk/dxvk_memory.cpp
++++ b/src/dxvk/dxvk_memory.cpp
+@@ -1,3 +1,9 @@
++#include <cstring>
++#include <mutex>
++#include <unordered_map>
++#include <dlfcn.h>
++#include <unistd.h>
++#include <unwind.h>
+ #include <algorithm>
+ #include <iomanip>
+ #include <optional>
+@@ -185,6 +191,46 @@ namespace dxvk {
+ 
+ 
+ 
++  // LEQ_VIEWCHECK=1: the living image views, to name a view that is bound after its end
++  static std::mutex s_leqViewMutex;
++  struct LeqView { uint32_t state; int tid; uint64_t image; uint32_t count; uintptr_t pc[12]; };
++  static std::unordered_map<uint64_t, LeqView> s_leqViews;
++  bool leqViewCheck() {
++    static const bool s_on = env::getEnvVar("LEQ_VIEWCHECK") == "1";
++    return s_on;
++  }
++  static void leqViewSet(VkImageView view, VkImage image, bool live) {
++    if (!leqViewCheck() || !view)
++      return;
++    LeqView v = { live ? 1u : 2u, gettid(), uint64_t(image) };
++    _Unwind_Backtrace([] (_Unwind_Context* ctx, void* arg) -> _Unwind_Reason_Code {
++      auto e = static_cast<LeqView*>(arg);
++      e->pc[e->count++] = _Unwind_GetIP(ctx);
++      return e->count < 12u ? _URC_NO_REASON : _URC_END_OF_STACK;
++    }, &v);
++    std::lock_guard lock(s_leqViewMutex);
++    s_leqViews[uint64_t(view)] = v;
++  }
++  std::string leqViewText(VkImageView view) {
++    std::lock_guard lock(s_leqViewMutex);
++    auto e = s_leqViews.find(uint64_t(view));
++    if (e == s_leqViews.end())
++      return "unknown view";
++    std::string text = str::format("thread ", e->second.tid, " vkimage ", std::hex, e->second.image, " by");
++    for (uint32_t i = 0; i < e->second.count; i++) {
++      Dl_info info = { };
++      if (dladdr(reinterpret_cast<void*>(e->second.pc[i]), &info) && info.dli_fname)
++        text += str::format(" ", std::strrchr(info.dli_fname, '/') ? std::strrchr(info.dli_fname, '/') + 1 : info.dli_fname, "+0x", std::hex, e->second.pc[i] - uintptr_t(info.dli_fbase));
++    }
++    return text;
++  }
++  uint32_t leqViewState(VkImageView view) {  // 0 never made by DXVK, 1 lives, 2 destroyed
++    std::lock_guard lock(s_leqViewMutex);
++    auto e = s_leqViews.find(uint64_t(view));
++    return e != s_leqViews.end() ? e->second.state : 0u;
++  }
++
++
+   DxvkResourceImageViewMap::DxvkResourceImageViewMap(
+           DxvkMemoryAllocator*        allocator,
+           VkImage                     image)
+@@ -196,8 +242,10 @@ namespace dxvk {
+   DxvkResourceImageViewMap::~DxvkResourceImageViewMap() {
+     auto vk = m_device->vkd();
+ 
+-    for (const auto& view : m_views)
++    for (const auto& view : m_views) {
++      leqViewSet(view.second.legacy.image.imageView, m_image, false);
+       vk->vkDestroyImageView(vk->device(), view.second.legacy.image.imageView, nullptr);
++    }
+   }
+ 
+ 
+@@ -237,6 +285,8 @@ namespace dxvk {
+ 
+       VkResult vr = vk->vkCreateImageView(
+         vk->device(), &viewInfo, nullptr, &descriptor.legacy.image.imageView);
++      if (!vr)
++        leqViewSet(descriptor.legacy.image.imageView, m_image, true);
+ 
+       // Not fatal on descriptor heap path
+       if (vr && (renderTargetUsage || !m_device->canUseDescriptorHeap()))
+@@ -292,7 +342,28 @@ namespace dxvk {
+ 
+ 
+ 
++  // LEQ_TRACE: table of the live images and large buffers, printed with the traced frame
++  static std::mutex s_leqMutex;
++  static std::unordered_map<const void*, std::string> s_leqLive;
++  static bool leqAllocOn() {
++    static const bool s_on = !env::getEnvVar("LEQ_TRACE").empty();
++    return s_on;
++  }
++  void leqDumpAllocations(DxvkDevice* device) {
++    for (uint32_t i = 0; i < device->adapter()->memoryProperties().memoryHeapCount; i++) {
++      auto s = device->getMemoryStats(i);
++      Logger::info(str::format("LEQHEAP ", i, " allocated ", s.memoryAllocated >> 20, " MB used ", s.memoryUsed >> 20, " MB budget ", s.memoryBudget >> 20, " MB"));
++    }
++    std::lock_guard lock(s_leqMutex);
++    for (const auto& e : s_leqLive)
++      Logger::info(e.second);
++  }
++
+   DxvkResourceAllocation::~DxvkResourceAllocation() {
++    if (unlikely(leqAllocOn()) && (m_image || m_size >= 65536)) {
++      std::lock_guard lock(s_leqMutex);
++      s_leqLive.erase(this);
++    }
+     if (unlikely(m_kmtLocal)) {
+       D3DKMT_DESTROYALLOCATION destroy = { };
+       destroy.hDevice = m_allocator->device()->kmtLocal();
+@@ -988,6 +1059,14 @@ namespace dxvk {
+   }
+ 
+ 
++  Rc<DxvkResourceAllocation> DxvkMemoryAllocator::leqBuffer(const Rc<DxvkResourceAllocation>& allocation, const VkBufferCreateInfo& info) {
++    if (unlikely(leqAllocOn()) && allocation && allocation->m_size >= 65536) {
++      std::lock_guard lock(s_leqMutex);
++      s_leqLive[allocation.ptr()] = str::format("LEQALLOC buffer ", allocation->m_size, " need ", info.size, " usage ", std::hex, info.usage);
++    }
++    return allocation;
++  }
++
+   Rc<DxvkResourceAllocation> DxvkMemoryAllocator::createBufferResource(
+     const VkBufferCreateInfo&         createInfo,
+     const DxvkAllocationInfo&         allocationInfo,
+@@ -1019,7 +1098,7 @@ namespace dxvk {
+           allocation = allocationCache->allocateFromCache(createInfo.size);
+ 
+           if (likely(allocation))
+-            return allocation;
++            return leqBuffer(allocation, createInfo);
+ 
+           // If the cache is currently empty for the required allocation size,
+           // make sure it's not. This will also initialize the shared caches
+@@ -1035,7 +1114,7 @@ namespace dxvk {
+           allocation = allocateMemory(memoryRequirements, allocationInfo);
+ 
+           if (likely(allocation && allocation->m_buffer))
+-            return allocation;
++            return leqBuffer(allocation, createInfo);
+ 
+           if (!allocation && (allocationInfo.properties & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
+           && !allocationInfo.mode.test(DxvkAllocationMode::NoFallback)) {
+@@ -1045,7 +1124,7 @@ namespace dxvk {
+             allocation = allocateMemory(memoryRequirements, fallbackInfo);
+ 
+             if (likely(allocation && allocation->m_buffer))
+-              return allocation;
++              return leqBuffer(allocation, createInfo);
+           }
+ 
+           // If we can't get an allocation for a global buffer, there's no
+@@ -1161,7 +1240,7 @@ namespace dxvk {
+     if (createInfo.usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT)
+       allocation->m_bufferAddress = getBufferDeviceAddress(buffer);
+ 
+-    return allocation;
++    return leqBuffer(allocation, createInfo);
+   }
+ 
+ 
+@@ -1314,6 +1393,13 @@ namespace dxvk {
+     if (allocationInfo.handleType != VK_EXTERNAL_MEMORY_HANDLE_TYPE_FLAG_BITS_MAX_ENUM)
+       allocation->initKmtHandles(allocationInfo.handleType);
+ 
++    if (unlikely(leqAllocOn()) && allocation) {
++      std::lock_guard lock(s_leqMutex);
++      s_leqLive[allocation.ptr()] = str::format("LEQALLOC image ", allocation->m_size, " need ", requirements.memoryRequirements.size, " ", createInfo.format, " ",
++        createInfo.extent.width, "x", createInfo.extent.height, "x", createInfo.extent.depth, " layers ", createInfo.arrayLayers, " mips ", createInfo.mipLevels,
++        " samples ", uint32_t(createInfo.samples), " usage ", std::hex, createInfo.usage);
++    }
++
+     return allocation;
+   }
+ 
+@@ -2075,6 +2161,13 @@ namespace dxvk {
+           bool                  mappable) const {
+     VkDeviceSize size = DxvkMemoryPool::MaxChunkSize;
+ 
++    // leq: on a headset the GPU takes its memory from the same 8 GB as the system,
++    // which kills processes when it runs out. Smaller chunks get empty more often.
++    // The kernel clears a chunk before it hands it out: 64 MB in the middle of a
++    // frame held the game for 23 ms.
++    if (m_device->perfHints().preferCachedMemory)
++      size /= 16u;
++
+     // Prefer smaller chunks for host-visible allocations in order to
+     // reduce the amount of address space required. We compensate for
+     // the smaller size by allowing more unused memory on these heaps.
+diff --git a/src/dxvk/dxvk_memory.h b/src/dxvk/dxvk_memory.h
+index a71a77f..2688ab3 100644
+--- a/src/dxvk/dxvk_memory.h
++++ b/src/dxvk/dxvk_memory.h
+@@ -1321,6 +1321,8 @@ namespace dxvk {
+      * \param [in] next External memory properties
+      * \returns Image resource
+      */
++    static Rc<DxvkResourceAllocation> leqBuffer(const Rc<DxvkResourceAllocation>& allocation, const VkBufferCreateInfo& info);
++
+     Rc<DxvkResourceAllocation> createImageResource(
+       const VkImageCreateInfo&          createInfo,
+       const DxvkAllocationInfo&         allocationInfo,
+diff --git a/src/dxvk/dxvk_pipeline_cache.h b/src/dxvk/dxvk_pipeline_cache.h
+new file mode 100644
+index 0000000..8c017c3
+--- /dev/null
++++ b/src/dxvk/dxvk_pipeline_cache.h
+@@ -0,0 +1,153 @@
++#pragma once
++
++// leq: a Vulkan pipeline cache that survives the end of the process. Android keeps none on its own, and
++// without VK_EXT_graphics_pipeline_library every pipeline is compiled at its first draw.
++
++#include <atomic>
++#include <chrono>
++#include <condition_variable>
++#include <cstdio>
++#include <mutex>
++#include <string>
++#include <thread>
++#include <vector>
++
++#include "../util/log/log.h"
++#include "../util/util_env.h"
++#include "../util/util_string.h"
++#include "../vulkan/vulkan_loader.h"
++
++namespace dxvk {
++
++  class DxvkPipelineCacheFile {
++    using Clock = std::chrono::steady_clock;
++  public:
++
++    DxvkPipelineCacheFile(const Rc<vk::DeviceFn>& vkd)
++    : m_vkd(vkd) {
++      m_path = env::getEnvVar("DXVK_SHADER_CACHE_PATH");
++
++      std::vector<char> data;
++
++      if (!m_path.empty()) {
++        m_path += "/pipelines.bin";
++
++        if (FILE* f = std::fopen(m_path.c_str(), "rb")) {
++          std::fseek(f, 0, SEEK_END);
++          long size = std::ftell(f);
++          std::rewind(f);
++          data.resize(size > 0 ? size : 0);
++          data.resize(std::fread(data.data(), 1, data.size(), f));
++          std::fclose(f);
++        }
++      }
++
++      // The driver itself compares the device and driver ids in the header of the data
++      VkPipelineCacheCreateInfo info = { VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
++      info.initialDataSize = data.size();
++      info.pInitialData = data.data();
++
++      if (m_vkd->vkCreatePipelineCache(m_vkd->device(), &info, nullptr, &m_cache)) {
++        info.initialDataSize = 0u;
++
++        if (m_vkd->vkCreatePipelineCache(m_vkd->device(), &info, nullptr, &m_cache))
++          m_cache = VK_NULL_HANDLE;
++      }
++
++      Logger::info(str::format("Pipeline cache: ", data.size() >> 10u, " kB from ", m_path));
++
++      if (m_cache && !m_path.empty())
++        m_thread = std::thread([this] { run(); });
++    }
++
++    ~DxvkPipelineCacheFile() {
++      { std::lock_guard lock(m_mutex);
++        m_stop = true;
++      }
++
++      m_cond.notify_one();
++
++      if (m_thread.joinable())
++        m_thread.join();
++
++      m_vkd->vkDestroyPipelineCache(m_vkd->device(), m_cache, nullptr);
++    }
++
++    /// Marks the time one pipeline takes; pass the handle to the create function
++    class Use {
++    public:
++      Use(DxvkPipelineCacheFile& file) : m_file(file), m_start(Clock::now()) { }
++      ~Use() {
++        auto us = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - m_start).count();
++        m_file.m_time += us;
++        m_file.m_count += 1u;
++      }
++      operator VkPipelineCache () const { return m_file.m_cache; }
++    private:
++      DxvkPipelineCacheFile&  m_file;
++      Clock::time_point       m_start;
++    };
++
++  private:
++
++    // Android ends processes without a word, so write whenever no pipeline was made for two seconds
++    void run() {
++      uint32_t saved = 0u;
++      uint32_t last = 0u;
++      size_t savedSize = 0u;
++
++      std::unique_lock lock(m_mutex);
++
++      while (!m_stop) {
++        m_cond.wait_for(lock, std::chrono::seconds(2));
++
++        uint32_t count = m_count.load();
++        bool quiet = count == last;
++        last = count;
++
++        if (count == saved || (!quiet && !m_stop))
++          continue;
++
++        saved = count;
++
++        size_t size = 0u;
++        m_vkd->vkGetPipelineCacheData(m_vkd->device(), m_cache, &size, nullptr);
++
++        if (size == savedSize)
++          continue;
++
++        std::vector<char> data(size);
++
++        if (m_vkd->vkGetPipelineCacheData(m_vkd->device(), m_cache, &size, data.data()))
++          continue;
++
++        std::string temp = m_path + ".new";
++        FILE* f = std::fopen(temp.c_str(), "wb");
++
++        if (!f)
++          continue;
++
++        bool ok = std::fwrite(data.data(), 1, size, f) == size;
++        ok = !std::fclose(f) && ok && !std::rename(temp.c_str(), m_path.c_str());
++        savedSize = size;
++
++        Logger::info(str::format("Pipeline cache: ", ok ? "saved " : "cannot save ", size >> 10u, " kB, ",
++          count, " pipelines made in ", m_time.load() / 1000u, " ms since the start"));
++      }
++    }
++
++    Rc<vk::DeviceFn>        m_vkd;
++    VkPipelineCache         m_cache = VK_NULL_HANDLE;
++    std::string             m_path;
++
++    std::atomic<uint32_t>   m_count = { 0u };
++    std::atomic<uint64_t>   m_time  = { 0u };
++
++    std::mutex              m_mutex;
++    std::condition_variable m_cond;
++    bool                    m_stop = false;
++    std::thread             m_thread;
++
++  };
++
++}
+diff --git a/src/dxvk/dxvk_pipeline_states.h b/src/dxvk/dxvk_pipeline_states.h
+new file mode 100644
+index 0000000..7bbef0d
+--- /dev/null
++++ b/src/dxvk/dxvk_pipeline_states.h
+@@ -0,0 +1,177 @@
++#pragma once
++
++// leq: remembers which pipelines the game has drawn with (shaders and state vector). In the next run they are compiled by the
++// workers as soon as their shaders are there, and not on the CS thread at the first draw, where each one is a hitch.
++// DXVK had such a state cache until it relied on VK_EXT_graphics_pipeline_library, which Adreno does not have here.
++
++#include <cstdio>
++#include <cstring>
++#include <mutex>
++#include <string>
++#include <unordered_map>
++#include <unordered_set>
++#include <vector>
++
++#include "../util/log/log.h"
++#include "../util/util_bit.h"
++#include "../util/util_env.h"
++#include "../util/util_string.h"
++
++#include "dxvk_graphics.h"
++
++namespace dxvk {
++
++  class DxvkPipelineStateFile {
++    static constexpr uint32_t Magic = 0x31535051u;  // raise it when the meaning of the state vector changes
++    static constexpr size_t MaxRecords = 16384u;
++
++    using Ids = std::array<uint64_t, 5>;
++
++    struct Record {
++      Ids ids;
++      DxvkGraphicsPipelineStateInfo state;
++      uint64_t check;
++    };
++  public:
++
++    struct Job {
++      DxvkGraphicsPipelineShaders shaders;
++      DxvkGraphicsPipelineStateInfo state;
++    };
++
++    DxvkPipelineStateFile() {
++      std::string path = env::getEnvVar("DXVK_SHADER_CACHE_PATH");
++
++      if (path.empty())
++        return;
++
++      path += "/pipestates.bin";
++      const std::array<uint32_t, 2> head = { Magic, uint32_t(sizeof(Record)) };
++      bool valid = false;
++
++      if (FILE* f = std::fopen(path.c_str(), "rb")) {
++        std::array<uint32_t, 2> found = { };
++        valid = std::fread(found.data(), sizeof(found), 1, f) == 1 && found == head;
++        Record r;
++
++        // A record that was cut off by the end of the process is the last one
++        while (valid && m_records.size() < MaxRecords && std::fread((void*)&r, sizeof(r), 1, f) == 1) {
++          if (r.check != check(r)) {
++            valid = false;
++          } else if (m_known.insert(r.check).second) {
++            for (uint64_t id : r.ids)
++              if (id) m_users.emplace(id, uint32_t(m_records.size()));
++            m_records.push_back(r);
++          }
++        }
++
++        std::fclose(f);
++      }
++
++      m_file = std::fopen(path.c_str(), valid ? "r+b" : "wb");
++
++      if (m_file) {
++        if (!valid) {
++          std::fwrite(head.data(), sizeof(head), 1, m_file);
++          for (const Record& r : m_records)
++            std::fwrite((const void*)&r, sizeof(r), 1, m_file);
++        } else {
++          std::fseek(m_file, 0, SEEK_END);
++          long rest = (std::ftell(m_file) - long(sizeof(head))) % long(sizeof(Record));
++          std::fseek(m_file, -rest, SEEK_END);
++        }
++        std::fflush(m_file);
++      }
++
++      m_done.resize(m_records.size());
++      Logger::info(str::format("Pipeline states: ", m_records.size(), " from ", path));
++    }
++
++    ~DxvkPipelineStateFile() {
++      if (m_file)
++        std::fclose(m_file);
++    }
++
++    /// A pipeline that was created at a draw
++    void add(const DxvkGraphicsPipelineShaders& shaders, const DxvkGraphicsPipelineStateInfo& state) {
++      if (!m_file)
++        return;
++
++      Record r;
++      std::memset((void*)&r, 0, sizeof(r));  // also the bytes between the members
++      r.ids = { id(shaders.vs), id(shaders.tcs), id(shaders.tes), id(shaders.gs), id(shaders.fs) };
++      r.state = state;
++      r.check = check(r);
++
++      std::lock_guard lock(m_mutex);
++      m_late += 1;
++
++      if (m_known.size() < MaxRecords && m_known.insert(r.check).second) {
++        std::fwrite((const void*)&r, sizeof(r), 1, m_file);
++        std::fflush(m_file);
++      }
++    }
++
++    /// The pipelines whose last missing shader this is
++    std::vector<Job> shader(const Rc<DxvkShader>& shader) {
++      std::vector<Job> jobs;
++
++      if (m_records.empty())
++        return jobs;
++
++      const uint64_t own = id(shader);
++      std::lock_guard lock(m_mutex);
++      m_shaders.emplace(own, shader);
++
++      for (auto range = m_users.equal_range(own); range.first != range.second; ++range.first) {
++        const uint32_t index = range.first->second;
++
++        if (m_done[index])
++          continue;
++
++        const Record& r = m_records[index];
++        std::array<Rc<DxvkShader>, 5> s;
++        bool complete = true;
++
++        for (size_t i = 0; i < s.size() && complete; i++) {
++          if (r.ids[i]) {
++            auto e = m_shaders.find(r.ids[i]);
++            if ((complete = e != m_shaders.end()))
++              s[i] = e->second;
++          }
++        }
++
++        if (complete) {
++          m_done[index] = true;
++          jobs.push_back({ { s[0], s[1], s[2], s[3], s[4] }, r.state });
++        }
++      }
++
++      return jobs;
++    }
++
++  private:
++
++    std::mutex                                  m_mutex;
++    FILE*                                       m_file = nullptr;
++    std::vector<Record>                         m_records;
++    std::vector<bool>                           m_done;
++    std::unordered_set<uint64_t>                m_known;
++    std::unordered_multimap<uint64_t, uint32_t> m_users;
++    std::unordered_map<uint64_t, Rc<DxvkShader>> m_shaders;
++    uint64_t                                    m_late = 0u;
++
++    static uint64_t id(const Rc<DxvkShader>& shader) {
++      if (shader == nullptr)
++        return 0u;
++      const std::string name = shader->debugName();
++      return bit::fnv1a_hash(reinterpret_cast<const unsigned char*>(name.data()), name.size()) | 1u;
++    }
++
++    static uint64_t check(const Record& r) {
++      return bit::fnv1a_hash(reinterpret_cast<const unsigned char*>(&r), offsetof(Record, check));
++    }
++
++  };
++
++}
+diff --git a/src/dxvk/dxvk_pipemanager.cpp b/src/dxvk/dxvk_pipemanager.cpp
+index 39e3cf0..a582dbc 100644
+--- a/src/dxvk/dxvk_pipemanager.cpp
++++ b/src/dxvk/dxvk_pipemanager.cpp
+@@ -306,6 +306,12 @@ namespace dxvk {
+ 
+     auto library = createShaderPipelineLibrary(key);
+     m_workers.compilePipelineLibrary(library, DxvkPipelinePriority::Normal);
++
++    // leq: pipelines that an earlier run drew with this shader
++    for (const auto& job : m_states.shader(shader)) {
++      if (auto pipeline = createGraphicsPipeline(job.shaders))
++        m_workers.compileGraphicsPipeline(pipeline, job.state, DxvkPipelinePriority::Normal);
++    }
+   }
+ 
+ 
+diff --git a/src/dxvk/dxvk_pipemanager.h b/src/dxvk/dxvk_pipemanager.h
+index 1543df7..3442589 100644
+--- a/src/dxvk/dxvk_pipemanager.h
++++ b/src/dxvk/dxvk_pipemanager.h
+@@ -7,6 +7,7 @@
+ 
+ #include "dxvk_compute.h"
+ #include "dxvk_graphics.h"
++#include "dxvk_pipeline_states.h"
+ 
+ namespace dxvk {
+ 
+@@ -294,6 +295,7 @@ namespace dxvk {
+     DxvkDevice*               m_device;
+     DxvkPipelineWorkers       m_workers;
+     DxvkPipelineStats         m_stats;
++    DxvkPipelineStateFile     m_states;
+ 
+     VkDescriptorSetLayout     m_specLayout = VK_NULL_HANDLE;
+ 
+diff --git a/src/dxvk/dxvk_platform_exts.cpp b/src/dxvk/dxvk_platform_exts.cpp
+index 9f1ebbb..6c55836 100644
+--- a/src/dxvk/dxvk_platform_exts.cpp
++++ b/src/dxvk/dxvk_platform_exts.cpp
+@@ -5,6 +5,10 @@ namespace dxvk {
+ 
+   DxvkPlatformExts DxvkPlatformExts::s_instance;
+ 
++  // Names set by leqSetVulkanExtensions before the first factory is created
++  std::vector<std::string> g_leqInstanceExtensions;
++  std::vector<std::string> g_leqDeviceExtensions;
++
+   std::string_view DxvkPlatformExts::getName() {
+     return "Platform WSI";
+   }
+@@ -17,13 +21,21 @@ namespace dxvk {
+     for (const char* name : extensionNames)
+       names.push_back(vk::makeExtension(name));
+ 
++    for (const auto& name : g_leqInstanceExtensions)
++      names.push_back(vk::makeExtension(name.c_str()));
++
+     return names;
+   }
+ 
+ 
+   DxvkExtensionList DxvkPlatformExts::getDeviceExtensions(
+           uint32_t      adapterId) {
+-    return DxvkExtensionList();
++    DxvkExtensionList names;
++
++    for (const auto& name : g_leqDeviceExtensions)
++      names.push_back(vk::makeExtension(name.c_str()));
++
++    return names;
+   }
+ 
+ 
+diff --git a/src/dxvk/dxvk_shader.cpp b/src/dxvk/dxvk_shader.cpp
+index a375b65..2c9b257 100644
+--- a/src/dxvk/dxvk_shader.cpp
++++ b/src/dxvk/dxvk_shader.cpp
+@@ -438,7 +438,7 @@ namespace dxvk {
+     info.basePipelineIndex    = -1;
+ 
+     VkPipeline pipeline = VK_NULL_HANDLE;
+-    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
++    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), m_device->pipelineCache(), 1, &info, nullptr, &pipeline);
+ 
+     if (vr && vr != VK_PIPELINE_COMPILE_REQUIRED_EXT)
+       Logger::err(str::format("DxvkShaderPipelineLibrary: Failed to create vertex shader pipeline: ", vr));
+@@ -542,7 +542,7 @@ namespace dxvk {
+       info.pMultisampleState  = &msInfo;
+ 
+     VkPipeline pipeline = VK_NULL_HANDLE;
+-    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
++    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), m_device->pipelineCache(), 1, &info, nullptr, &pipeline);
+ 
+     if (vr && !(flags & VK_PIPELINE_CREATE_2_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT))
+       Logger::err(str::format("DxvkShaderPipelineLibrary: Failed to create fragment shader pipeline: ", vr));
+@@ -575,7 +575,7 @@ namespace dxvk {
+       flagsInfo.pNext = std::exchange(info.pNext, &flagsInfo);
+ 
+     VkPipeline pipeline = VK_NULL_HANDLE;
+-    VkResult vr = vk->vkCreateComputePipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
++    VkResult vr = vk->vkCreateComputePipelines(vk->device(), m_device->pipelineCache(), 1, &info, nullptr, &pipeline);
+ 
+     if (vr && vr != VK_PIPELINE_COMPILE_REQUIRED_EXT)
+       Logger::err(str::format("DxvkShaderPipelineLibrary: Failed to create compute shader pipeline: ", vr));
+diff --git a/src/dxvk/dxvk_shader.h b/src/dxvk/dxvk_shader.h
+index c3628ba..087914e 100644
+--- a/src/dxvk/dxvk_shader.h
++++ b/src/dxvk/dxvk_shader.h
+@@ -63,6 +63,9 @@ namespace dxvk {
+     SemanticIo                  = 12u,
+     /// Whether to explicitly use BDA for fully-bound constant buffers.
+     LowerInBoundsCbvToBda       = 13u,
++    /// LEQ: read structured and raw buffers as storage buffers although the
++    /// device wants large offsets; the port keeps every view on such an offset.
++    StorageBufferReads          = 14u,
+   };
+ 
+   using DxvkShaderCompileFlags = Flags<DxvkShaderCompileFlag>;
+diff --git a/src/dxvk/dxvk_shader_ir.cpp b/src/dxvk/dxvk_shader_ir.cpp
+index 853806d..c4e1b0b 100644
+--- a/src/dxvk/dxvk_shader_ir.cpp
++++ b/src/dxvk/dxvk_shader_ir.cpp
+@@ -1,3 +1,4 @@
++#include "dxvk_leq_spirv.h"
+ #include <ir/ir_serialize.h>
+ 
+ #include <spirv/spirv_builder.h>
+@@ -2153,7 +2154,7 @@ namespace dxvk {
+     dxbc_spv::spirv::SpirvBuilder spirvBuilder(irBuilder, mapping, options);
+     spirvBuilder.buildSpirvBinary();
+ 
+-    return SpirvCodeBuffer(spirvBuilder.getSpirvBinary());
++    return SpirvCodeBuffer(leqSlices(leqPatchSpirv(spirvBuilder.getSpirvBinary()), leqSliceMetres()));
+   }
+ 
+ 
+@@ -2253,8 +2254,9 @@ namespace dxvk {
+     options.resourceOptions.structuredSrvUav = true;
+ 
+     auto ssboAlignment = m_info.options.minStorageBufferAlignment;
+-    options.bufferOptions.useTypedForRaw = ssboAlignment > 16u;
+-    options.bufferOptions.useTypedForStructured = ssboAlignment > 4u;
++    const bool storageReads = m_info.options.flags.test(DxvkShaderCompileFlag::StorageBufferReads);
++    options.bufferOptions.useTypedForRaw = ssboAlignment > 16u && !storageReads;
++    options.bufferOptions.useTypedForStructured = ssboAlignment > 4u && !storageReads;
+     options.bufferOptions.useTypedForSparseFeedback = true;
+     options.bufferOptions.useRawForTypedAtomic = ssboAlignment <= 4u;
+     options.bufferOptions.forceFormatForTypedUavRead = m_info.options.flags.test(DxvkShaderCompileFlag::TypedR32LoadRequiresFormat);
+diff --git a/src/wsi/android/wsi_platform_android.cpp b/src/wsi/android/wsi_platform_android.cpp
+new file mode 100644
+index 0000000..8128906
+--- /dev/null
++++ b/src/wsi/android/wsi_platform_android.cpp
+@@ -0,0 +1,229 @@
++#if defined(DXVK_WSI_ANDROID)
++
++#include "wsi_platform_android.h"
++
++
++#include "../../util/util_string.h"
++#include "../../util/log/log.h"
++
++#include <cstring>
++
++
++namespace dxvk::wsi {
++
++  static constexpr uint32_t AndroidMonitorId = 1;
++
++  // TODO dummy
++  static void getAndroidMode(WsiMode* pMode) {
++    pMode->width        = 1920;
++    pMode->height       = 1080;
++    pMode->refreshRate  = WsiRational{ 60000, 1000 };
++    pMode->bitsPerPixel = 32;
++    pMode->interlaced   = false;
++  }
++
++
++  static bool isAndroidMonitor(HMONITOR hMonitor) {
++    return reinterpret_cast<uintptr_t>(hMonitor) == AndroidMonitorId;
++  }
++
++
++  std::vector<const char *> AndroidWsiDriver::getInstanceExtensions() {
++    return { VK_KHR_SURFACE_EXTENSION_NAME };  // the core asks for VK_KHR_swapchain
++  }
++
++
++  HMONITOR AndroidWsiDriver::getDefaultMonitor() {
++    return enumMonitors(0);
++  }
++
++
++  HMONITOR AndroidWsiDriver::enumMonitors(uint32_t index) {
++    return index == 0
++      ? reinterpret_cast<HMONITOR>(uintptr_t(AndroidMonitorId))
++      : nullptr;
++  }
++
++
++  HMONITOR AndroidWsiDriver::enumMonitors(const LUID *adapterLUID[], uint32_t numLUIDs, uint32_t index) {
++    return enumMonitors(index);
++  }
++
++
++  bool AndroidWsiDriver::getDisplayName(
++          HMONITOR         hMonitor,
++          WCHAR            (&Name)[32]) {
++    if (!isAndroidMonitor(hMonitor))
++      return false;
++
++    std::wstring name = LR"(\\.\DISPLAY1)"; // default display name on windows
++    std::memset(Name, 0, sizeof(Name));
++    name.copy(Name, name.length(), 0);
++    return true;
++  }
++
++
++  bool AndroidWsiDriver::getDesktopCoordinates(
++          HMONITOR         hMonitor,
++          RECT*            pRect) {
++    if (!isAndroidMonitor(hMonitor))
++      return false;
++
++    WsiMode mode;
++    getAndroidMode(&mode);
++
++    pRect->left   = 0;
++    pRect->top    = 0;
++    pRect->right  = LONG(mode.width);
++    pRect->bottom = LONG(mode.height);
++    return true;
++  }
++
++
++  bool AndroidWsiDriver::getDisplayMode(
++          HMONITOR         hMonitor,
++          uint32_t         modeNumber,
++          WsiMode*         pMode) {
++    if (!isAndroidMonitor(hMonitor) || modeNumber != 0)
++      return false;
++
++    getAndroidMode(pMode);
++    return true;
++  }
++
++
++  bool AndroidWsiDriver::getCurrentDisplayMode(
++          HMONITOR         hMonitor,
++          WsiMode*         pMode) {
++    return getDisplayMode(hMonitor, 0, pMode);
++  }
++
++
++  bool AndroidWsiDriver::getDesktopDisplayMode(
++          HMONITOR         hMonitor,
++          WsiMode*         pMode) {
++    return getDisplayMode(hMonitor, 0, pMode);
++  }
++
++
++  WsiEdidData AndroidWsiDriver::getMonitorEdid(HMONITOR hMonitor) {
++    return {};
++  }
++
++
++  void AndroidWsiDriver::getWindowSize(
++          HWND      hWindow,
++          uint32_t* pWidth,
++          uint32_t* pHeight) {
++    WsiMode mode;
++    getAndroidMode(&mode);
++
++    if (pWidth)
++      *pWidth = mode.width;
++
++    if (pHeight)
++      *pHeight = mode.height;
++  }
++
++
++  void AndroidWsiDriver::resizeWindow(
++          HWND             hWindow,
++          DxvkWindowState* pState,
++          uint32_t         width,
++          uint32_t         height) {
++  }
++
++  bool AndroidWsiDriver::setWindowMode(
++          HMONITOR         hMonitor,
++          HWND             hWindow,
++          DxvkWindowState* pState,
++    const WsiMode&         mode) {
++    return false;
++  }
++
++
++  bool AndroidWsiDriver::enterFullscreenMode(
++          HMONITOR         hMonitor,
++          HWND             hWindow,
++          DxvkWindowState* pState,
++          bool             modeSwitch) {
++    return false;
++  }
++
++
++  void AndroidWsiDriver::saveWindowState(
++          HWND             hWindow,
++          DxvkWindowState* pState,
++          bool             saveStyle) {
++  }
++
++
++  void AndroidWsiDriver::restoreWindowState(
++          HWND             hWindow,
++          DxvkWindowState* pState,
++          bool             restoreCoordinates) {
++  }
++
++
++  bool AndroidWsiDriver::leaveFullscreenMode(
++          HWND             hWindow,
++          DxvkWindowState* pState) {
++    return true;
++  }
++
++
++  bool AndroidWsiDriver::restoreDisplayMode() {
++    return true;
++  }
++
++
++  HMONITOR AndroidWsiDriver::getWindowMonitor(HWND hWindow) {
++    return getDefaultMonitor();
++  }
++
++
++  bool AndroidWsiDriver::isWindow(HWND hWindow) {
++    return true;
++  }
++
++
++  bool AndroidWsiDriver::isMinimized(HWND hWindow) {
++    return false;
++  }
++
++
++  bool AndroidWsiDriver::isOccluded(HWND hWindow) {
++    return false;
++  }
++
++
++  void AndroidWsiDriver::updateFullscreenWindow(
++          HMONITOR hMonitor,
++          HWND     hWindow,
++          bool     forceTopmost) {
++
++  }
++
++
++  VkResult AndroidWsiDriver::createSurface(
++          HWND                      hWindow,
++          PFN_vkGetInstanceProcAddr pfnVkGetInstanceProcAddr,
++          VkInstance                instance,
++          VkSurfaceKHR*             pSurface) {
++    return VK_ERROR_INITIALIZATION_FAILED;  // no swap chain: see leqWrapImage
++  }
++
++
++  static bool createAndroidWsiDriver(WsiDriver **driver) {
++    *driver = new AndroidWsiDriver();
++    return true;
++  }
++
++  WsiBootstrap AndroidWSI = {
++    "Android",
++    createAndroidWsiDriver
++  };
++
++}
++
++#endif
+diff --git a/src/wsi/android/wsi_platform_android.h b/src/wsi/android/wsi_platform_android.h
+new file mode 100644
+index 0000000..ec07544
+--- /dev/null
++++ b/src/wsi/android/wsi_platform_android.h
+@@ -0,0 +1,106 @@
++#pragma once
++
++#include "../wsi_platform.h"
++
++namespace dxvk::wsi {
++
++  class AndroidWsiDriver : public WsiDriver {
++
++  public:
++
++    // Platform
++    virtual std::vector<const char *> getInstanceExtensions();
++
++    // Monitor
++    virtual HMONITOR getDefaultMonitor();
++
++    virtual HMONITOR enumMonitors(uint32_t index);
++
++    virtual HMONITOR enumMonitors(const LUID *adapterLUID[], uint32_t numLUIDs, uint32_t index);
++
++    virtual bool getDisplayName(
++            HMONITOR         hMonitor,
++            WCHAR            (&Name)[32]);
++
++    virtual bool getDesktopCoordinates(
++            HMONITOR         hMonitor,
++            RECT*            pRect);
++
++    virtual bool getDisplayMode(
++            HMONITOR         hMonitor,
++            uint32_t         modeNumber,
++            WsiMode*         pMode);
++
++    virtual bool getCurrentDisplayMode(
++            HMONITOR         hMonitor,
++            WsiMode*         pMode);
++
++    virtual bool getDesktopDisplayMode(
++            HMONITOR         hMonitor,
++            WsiMode*         pMode);
++
++    virtual WsiEdidData getMonitorEdid(HMONITOR hMonitor);
++
++    // Window
++
++    virtual void getWindowSize(
++            HWND      hWindow,
++            uint32_t* pWidth,
++            uint32_t* pWeight);
++
++    virtual void resizeWindow(
++            HWND             hWindow,
++            DxvkWindowState* pState,
++            uint32_t         width,
++            uint32_t         weight);
++
++    virtual void saveWindowState(
++            HWND             hWindow,
++            DxvkWindowState* pState,
++            bool             saveStyle);
++
++    virtual void restoreWindowState(
++            HWND             hWindow,
++            DxvkWindowState* pState,
++            bool             restoreCoordinates);
++
++    virtual bool setWindowMode(
++            HMONITOR         hMonitor,
++            HWND             hWindow,
++            DxvkWindowState* pState,
++      const WsiMode&         mode);
++
++    virtual bool enterFullscreenMode(
++            HMONITOR         hMonitor,
++            HWND             hWindow,
++            DxvkWindowState* pState,
++            [[maybe_unused]]
++            bool             modeSwitch);
++
++    virtual bool leaveFullscreenMode(
++            HWND             hWindow,
++            DxvkWindowState* pState);
++
++    virtual bool restoreDisplayMode();
++
++    virtual HMONITOR getWindowMonitor(HWND hWindow);
++
++    virtual bool isWindow(HWND hWindow);
++
++    virtual bool isMinimized(HWND hWindow);
++
++    virtual bool isOccluded(HWND hWindow);
++
++    virtual void updateFullscreenWindow(
++            HMONITOR hMonitor,
++            HWND     hWindow,
++            bool     forceTopmost);
++
++    virtual VkResult createSurface(
++            HWND                hWindow,
++            PFN_vkGetInstanceProcAddr pfnVkGetInstanceProcAddr,
++            VkInstance          instance,
++            VkSurfaceKHR*       pSurface);
++  };
++
++}
+diff --git a/src/wsi/meson.build b/src/wsi/meson.build
+index 854de61..780d9cf 100644
+--- a/src/wsi/meson.build
++++ b/src/wsi/meson.build
+@@ -15,6 +15,7 @@ wsi_src = [
+   'glfw/wsi_window_glfw.cpp',
+   'wayland/wsi_platform_wayland.cpp',
+   'xcb/wsi_platform_xcb.cpp',
++  'android/wsi_platform_android.cpp',
+ ]
+ 
+ wsi_deps = [ dep_displayinfo ]
+diff --git a/src/wsi/wsi_platform.cpp b/src/wsi/wsi_platform.cpp
+index f575462..9960a84 100644
+--- a/src/wsi/wsi_platform.cpp
++++ b/src/wsi/wsi_platform.cpp
+@@ -21,6 +21,9 @@ namespace dxvk::wsi {
+ #if defined(DXVK_WSI_GLFW)
+     &GlfwWSI,
+ #endif
++#if defined(DXVK_WSI_ANDROID)
++    &AndroidWSI,
++#endif
+ #if defined(DXVK_WSI_XCB)
+     &XcbWSI,
+ #endif
+@@ -39,6 +42,8 @@ namespace dxvk::wsi {
+         // for other platforms however we _need_ to know which WSI to use!
+ #if defined(DXVK_WSI_WIN32)
+         hint = "Win32";
++#elif defined(DXVK_WSI_ANDROID)
++        hint = "Android";
+ #else
+         throw DxvkError("DXVK_WSI_DRIVER environment variable unset");
+ #endif
+diff --git a/src/wsi/wsi_platform.h b/src/wsi/wsi_platform.h
+index 2dfd928..cf196b4 100644
+--- a/src/wsi/wsi_platform.h
++++ b/src/wsi/wsi_platform.h
+@@ -126,6 +126,9 @@ namespace dxvk::wsi {
+ #if defined(DXVK_WSI_XCB)
+   extern WsiBootstrap XcbWSI;
+ #endif
++#if defined(DXVK_WSI_ANDROID)
++  extern WsiBootstrap AndroidWSI;
++#endif
+ #if defined(DXVK_WSI_WAYLAND)
+   extern WsiBootstrap WaylandWSI;
+ #endif

@@ -74,7 +74,7 @@ unsigned __int64 CSysInfo::GetNumberOfProcessors() {
 
 unsigned __int64 CSysInfo::GetNumPhysicalProcessors() {
     unsigned char buffer[4096] = {};
-    unsigned long size = sizeof(buffer);
+    unsigned RAD_LONG size = sizeof(buffer);
     int res = GetLogicalProcessorInformationEx(RelationProcessorCore, (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)buffer, &size);
     if (!res)
         return 1;

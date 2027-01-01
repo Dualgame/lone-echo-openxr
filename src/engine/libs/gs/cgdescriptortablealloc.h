@@ -9,7 +9,7 @@ class CGDescriptorTableAlloc {
 public:
     enum EType : int { eShaderResource = 0, eSampler = 1 };
     ::NRadEngine::SGDescriptorHeap heaps[2];
-    volatile long curused;
+    volatile RAD_LONG curused;
     unsigned int maxdescriptors;
     ::NRadEngine::CGDescriptorTableAlloc::EType type;
     unsigned int curheap;

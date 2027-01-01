@@ -239,7 +239,7 @@ struct NRadEngine::SBroadcasterData::SDefragmentTask {
 public:
     ::NRadEngine::TTaskGroup group;
     ::NRadEngine::CMsgHistory * * hist;
-    volatile long index;
+    volatile RAD_LONG index;
     ::NRadEngine::SPad<4> pad0;
     SDefragmentTask(::NRadEngine::SBroadcasterData *, ::NRadEngine::CMsgHistory * *, unsigned int);
     ~SDefragmentTask();

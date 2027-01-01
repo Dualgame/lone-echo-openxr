@@ -32,12 +32,17 @@ void CGDynInstanceRenderer::Initialize(const CGBuffer &instbuff_, const CGBuffer
     gibuff = &gibuff_;
     visbuff = &visbuff_;
     gpualloc = &gpualloc_;
-    SGStructuredBufferInit buffinit(NULL, sizeof(SGStaticInstanceTypeData), maxinstanceslots, 1, 0, 0, 0, 0, "Dynamic Inst Offsets Buffer");
+#ifdef LEQ_ANDROID
+    const unsigned __int64 step = LeqViewStep(sizeof(SGStaticInstanceTypeData));
+#else
+    const unsigned __int64 step = 1;
+#endif
+    SGStructuredBufferInit buffinit(NULL, sizeof(SGStaticInstanceTypeData), maxinstanceslots * step, 1, 0, 0, 0, 0, "Dynamic Inst Offsets Buffer");
     offsetsbuff.Initialize(buffinit, *gpualloc);
     slotoffsets.Init(maxinstanceslots, 0, CMemoryContext::CurrentPtr());
     for (unsigned __int64 i = 0; i < maxinstanceslots; ++i) {
         slotoffsets.Grow();
-        slotoffsets.GetLast() = offsetsbuff.CreateSubView(i, 1);
+        slotoffsets.GetLast() = offsetsbuff.CreateSubView(i * step, 1);
     }
     instslots.Init(maxinstanceslots, 0, CMemoryContext::CurrentPtr());
     slotdata.Init(maxinstanceslots, 0, CMemoryContext::CurrentPtr());
@@ -146,7 +151,17 @@ namespace NRadEngine {
 void CGDynInstanceRenderer::UpdateFinished(unsigned int updatebuffer)
 {
     if (instslots.Used() && updatebuffer)
+#ifdef LEQ_ANDROID
+    {
+        SGStaticInstanceTypeData *mapped = static_cast<SGStaticInstanceTypeData *>(offsetsbuff.Map());
+        const unsigned __int64 step = LeqViewStep(sizeof(SGStaticInstanceTypeData));
+        for (unsigned __int64 i = 0; i < instslots.Used(); ++i)
+            CMemory::Copy(&mapped[i * step], &instslots[i], sizeof(SGStaticInstanceTypeData));
+        offsetsbuff.Unmap();
+    }
+#else
         offsetsbuff.MapAndSetData(instslots.Get(), instslots.Used() * sizeof(SGStaticInstanceTypeData));
+#endif
 }
 }
 

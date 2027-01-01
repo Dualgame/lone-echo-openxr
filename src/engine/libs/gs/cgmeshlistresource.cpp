@@ -6,6 +6,12 @@
 #include "gs/cgrawvertexbuffer.h"
 #include "gs/cgrawindexbuffer.h"
 #include "gs/cgbuffer.h"
+#ifdef LEQ_ANDROID
+#include "leq_pieces.h"
+#endif
+#ifdef LEQ_ANDROID
+#include "leq_simplify.h"
+#endif
 
 namespace NRadEngine {
 CGMeshListResource::CGMeshListResource(const CPresenceInit &init)
@@ -30,6 +36,10 @@ CGMeshListResource::~CGMeshListResource() {
 namespace NRadEngine {
 void CGMeshListResource::Reset()
 {
+#if defined(LEQ_ANDROID)
+    ::NLeq::PiecesFree(this);
+    ::NLeq::LevelsFree(this);
+#endif
     for (unsigned __int64 i = 0; i < vertexbuffers.Used(); ++i)
         vertexbuffers[i].Shutdown(Name());
     for (unsigned __int64 i = 0; i < indexbuffers.Used(); ++i)
@@ -71,8 +81,14 @@ int CGMeshListResource::Load(SResourceLoadContext &context)
         vbmem[i] = gpumem + vbdata.offset;
         CGRawVertexBuffer &vb = vertexbuffers[i];
         vb.Initialize(vbsize, 0, 0, Name(), vbmem[i], 1, CMemoryContext::Gpu());
+#if defined(LEQ_ANDROID)
+        ::NLeq::PiecesLoad(this, i, vbdata.format, vbmem[i], vbdata.numvertices);
+#endif
     }
 
+#if defined(LEQ_ANDROID)
+    ::NLeq::LevelsLoad(this, data, gpumem);
+#endif
     const unsigned __int64 numib = data.indexbuffers.Used();
     indexbuffers.Grow(nullptr, numib);
     void *noib = nullptr;
@@ -82,8 +98,16 @@ int CGMeshListResource::Load(SResourceLoadContext &context)
         ibmem[i] = gpumem + ibdata.offset;
         const CGRawIndexBuffer::EIndexSize ibtype = static_cast<CGRawIndexBuffer::EIndexSize>(ibdata.indexsize);
         CGRawIndexBuffer &ib = indexbuffers[i];
+#if defined(LEQ_ANDROID)
+        unsigned int count = ibdata.numindices;
+        const void *indices = ::NLeq::LevelsIndices(this, ibdata.indexsize, i, ibmem[i], count);
+        ib.Initialize(ibtype, count, 0, Name(), (void *)indices, 1, CMemoryContext::Gpu());
+    }
+    ::NLeq::LevelsLoaded(this);
+#else
         ib.Initialize(ibtype, ibdata.numindices, 0, Name(), ibmem[i], 1, CMemoryContext::Gpu());
     }
+#endif
 
     const unsigned __int64 nummorphbuffers = data.morphbuffers.Used();
     morphbuffers.Grow(nullptr, nummorphbuffers);

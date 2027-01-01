@@ -10,6 +10,7 @@
 #include "gs/gstypes_win7.h"
 #include "numerics/c2vector.h"
 #include "numerics/cmath.h"
+#include "gs/leq_backend.h"
 enum _NvAPI_Status : int { NVAPI_OK = 0 };
 enum NVAPI_QUAD_FILLMODE : int { NVAPI_QUAD_FILLMODE_DISABLED = 0, NVAPI_QUAD_FILLMODE_BBOX = 1, NVAPI_QUAD_FILLMODE_FULL_VIEWPORT = 2 };
 struct NvAPI_D3D11_RASTERIZER_DESC_EX {
@@ -23,7 +24,7 @@ struct NvAPI_D3D11_RASTERIZER_DESC_EX {
     int ScissorEnable;
     int MultisampleEnable;
     int AntialiasedLineEnable;
-    unsigned long ForcedSampleCount;
+    unsigned RAD_LONG ForcedSampleCount;
     bool ProgrammableSamplePositionsEnable;
     bool InterleavedSamplingEnable;
     unsigned char SampleCount;
@@ -34,7 +35,7 @@ struct NvAPI_D3D11_RASTERIZER_DESC_EX {
     bool PostZCoverageEnable;
     bool CoverageToColorEnable;
     unsigned char CoverageToColorRTIndex;
-    unsigned long reserved[16];
+    unsigned RAD_LONG reserved[16];
 };
 static_assert(sizeof(NvAPI_D3D11_RASTERIZER_DESC_EX) == 152, "sizeof NvAPI_D3D11_RASTERIZER_DESC_EX");
 extern "C" _NvAPI_Status __cdecl NvAPI_D3D11_CreateRasterizerState(ID3D11Device *, const NvAPI_D3D11_RASTERIZER_DESC_EX *, ID3D11RasterizerState **);
@@ -44,6 +45,7 @@ static const D3D11_CULL_MODE kCullingMode[SGRasterizerStateDesc::kNumCullMode] =
 
 void CGRasterizerState::Initialize(const SGRasterizerStateDesc &statedesc_)
 {
+    LEQ_TO_VK(Initialize_Vk(statedesc_));
     statedesc = statedesc_;
     if (statedesc_.programmablesampling && CGRenderConfig::NVExtensionsEnabled()) {
         NvAPI_D3D11_RASTERIZER_DESC_EX rsdesc;
@@ -86,6 +88,7 @@ void CGRasterizerState::Initialize(const SGRasterizerStateDesc &statedesc_)
 namespace NRadEngine {
 void CGRasterizerState::Shutdown()
 {
+    LEQ_TO_VK(Shutdown_Vk());
     if (statedesc.programmablesampling && CGRenderConfig::NVExtensionsEnabled()) {
         if (!rsstate.data)
             return;
@@ -95,6 +98,7 @@ void CGRasterizerState::Shutdown()
 }
 void CGRasterizerState::Apply(SGThreadContext &context) const
 {
+    LEQ_TO_VK(Apply_Vk(context));
     context.data->RSSetState(rsstate.data);
 }
 }

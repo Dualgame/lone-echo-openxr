@@ -42,13 +42,13 @@ class CncaGameSpace {
 public:
     struct MT;
     struct SComponentSystemInitMethod {
-        int (CComponentSystem::*method)();
+        TMethod<int (CComponentSystem::*)(), 24> method;
         CComponentSystem *compsys;
     };
     struct SComponentSystemUpdate {
         CComponentSystem *compsys;
         const CSymbol64 *compsysaccess;
-        void (CComponentSystem::*method)();
+        TMethod<void (CComponentSystem::*)(), 24> method;
         TTaskGroup *taskgroup;
         unsigned short startpriority;
         unsigned short endpriority;
@@ -57,7 +57,7 @@ public:
     };
     struct SComponentSystemExclusiveUpdate {
         CComponentSystem *compsys;
-        void (CComponentSystem::*method)();
+        TMethod<void (CComponentSystem::*)(), 24> method;
     };
     CAllocator *allocator;
     CncaGame *game;
@@ -108,7 +108,11 @@ public:
     CFlagsT<unsigned int, 1> flags;
     unsigned __int64 invisiblecount;
     const CTable<CComponentSystem *> *FindComponentSystemsOfTypeMT(CSymbol64 type) { return FindComponentSystemsOfType(type); }
+#ifdef _MSC_VER
     template <class T> const CTable<typename T::MT *> *FindComponentSystemsOfTypeMT() { return (const CTable<typename T::MT *> *)FindComponentSystemsOfType(T::Identity_()); }
+#else  // clang finds the constructor of that name with typename
+    template <class T> const CTable<struct T::MT *> *FindComponentSystemsOfTypeMT() { return (const CTable<struct T::MT *> *)FindComponentSystemsOfType(T::Identity_()); }
+#endif
     template <class T> T *FindComponentSystem() { return prcast_<T>(FindComponentSystem(T::Identity_())); }
     template <class T> typename T::MT *FindComponentSystemMT() {
         T *compsys = FindComponentSystem<T>();
