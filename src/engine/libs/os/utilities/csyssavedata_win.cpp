@@ -39,7 +39,7 @@ static inline CFixedStringT<512> BaseSavePath() {
 #ifdef LEQ_ANDROID
     path.Append(::NLeq::gTestSaves ? "saves-test" : "saves");
 #else
-    path.Append("saves");
+    path.Append("saves-openxr");  // not the folder of the original game, whose saves stay untouched
 #endif
     path.Append(CFileSp::PathSeparator());
     return path;

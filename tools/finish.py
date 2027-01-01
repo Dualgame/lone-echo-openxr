@@ -1,8 +1,7 @@
-"""The two steps after the link: the hashes of names, and the stamps no source can give."""
+"""The step after the link: the hashes of names."""
 from __future__ import annotations
 
 import struct
-import uuid
 
 # RAD_SYM("name") compiles to `RaDsSyMbOlPrEfIxname`; the game's build wrote the hash of the name over the first
 # 8 bytes after the link. RAD_SOUND_SYM("name") has `RaDsNdSyMbLpReFxname` and a hash of 4 bytes.
@@ -56,32 +55,3 @@ def fill_hashes(image: bytes) -> tuple[bytes, int]:
             count += 1
             at = image.find(tag, end)
     return bytes(out), count
-
-
-def stamp(image: bytes, target: dict) -> tuple[bytes, int]:
-    """Write the link time, the time of the export table and the identity of the PDB: 36 bytes.
-
-    Everything else in those records has to be right already, or this stops."""
-    u = struct.unpack_from
-    pe = u('<I', image, 0x3c)[0]
-    sections = [u('<4I', image, pe + 24 + u('<H', image, pe + 20)[0] + 40 * i + 8) for i in range(u('<H', image, pe + 6)[0])]
-
-    def offset(rva):
-        return next(raw + rva - va for _, va, size, raw in sections if va <= rva < va + size)
-    (exports, _), (debug, size) = u('<2I', image, pe + 24 + 112), u('<2I', image, pe + 24 + 112 + 48)
-    link_time, export_time = (struct.pack('<I', int(target[k], 16)) for k in ('link_time', 'export_time'))
-    places, records, same = [(pe + 8, link_time), (offset(exports) + 4, export_time)], [], {}
-    for at in range(offset(debug), offset(debug) + size, 28):
-        kind, length, _, raw = u('<4I', image, at + 12)
-        places.append((at + 4, link_time))
-        records.append([kind, length])
-        if kind == 2:
-            places.append((raw + 4, uuid.UUID(target['pdb_guid']).bytes_le))
-            same = {'pdb age': u('<I', image, raw + 20)[0], 'pdb path': image[raw + 24:raw + length].split(b'\0')[0].decode('latin-1')}
-    same['debug records'] = records
-    if same != target['same']:
-        raise SystemExit(f'not stamped, the debug records differ: {same}')
-    out = bytearray(image)
-    for at, value in places:
-        out[at:at + len(value)] = value
-    return bytes(out), sum(len(v) for _, v in places)

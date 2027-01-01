@@ -58,7 +58,7 @@ def check(sdk: Path) -> None:
         if len(names) > 20:
             print(f'  ... and {len(names) - 20} more')
     if missing or other:
-        raise SystemExit(f'{sdk}: {len(missing)} files missing, {len(other)} files of another version. See README.md, "What you need".')
+        raise SystemExit(f'{sdk}: {len(missing)} files missing, {len(other)} files of another version. See README.md, "Build for PC".')
     if subprocess.run([str(sdk / 'msvc-14.0.24215/bin/amd64/cl.exe')], capture_output=True).returncode == 0xC0000135:
         raise SystemExit('cl.exe does not start: install the Visual C++ 2015-2022 Redistributable (x64), https://aka.ms/vs/17/release/vc_redist.x64.exe')
     print(f'compiler, SDKs and libraries: {len(lines)} files, all as expected')

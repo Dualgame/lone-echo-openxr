@@ -4,6 +4,7 @@
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd); S=${LEQ_SDK:-$R/build/quest/sdk}; B=${ANDROID_NDK:?the folder of the NDK r26d}/toolchains/llvm/prebuilt/linux-x86_64; mkdir -p "$S/lib"
 if [ ! -d "$S/dxvk" ]; then
+  rm -rf "$S/dxvk.new"                                              # of a run that failed
   git clone -q --depth 1 -b v3.2.1 --recurse-submodules --shallow-submodules https://github.com/doitsujin/dxvk "$S/dxvk.new"
   git -C "$S/dxvk.new" apply "$R/patches/android/dxvk.patch"
   cp "$R/third_party/dxbc-spirv/spirv/spirv_builder.cpp" "$S/dxvk.new/subprojects/dxbc-spirv/spirv/"   # the same commit, with our patch
@@ -26,7 +27,7 @@ cpu_family = 'aarch64'
 cpu = 'aarch64'
 endian = 'little'
 I
-[ -d "$S/dxvkbuild" ] || ${MESON:-meson} setup "$S/dxvkbuild" "$S/dxvk" --cross-file "$S/cross.ini" --buildtype release -Denable_d3d8=false -Denable_d3d9=false -Denable_d3d10=false
+[ -f "$S/dxvkbuild/build.ninja" ] || ${MESON:-meson} setup "$S/dxvkbuild" "$S/dxvk" --cross-file "$S/cross.ini" --buildtype release -Denable_d3d8=false -Denable_d3d9=false -Denable_d3d10=false
 ninja -C "$S/dxvkbuild"
 find "$S/dxvkbuild/src" -name 'libdxvk_*.so' -exec cp {} "$S/lib/" \;
 [ -d "$S/openxr" ] || git clone -q --depth 1 -b release-1.1.65 https://github.com/KhronosGroup/OpenXR-SDK "$S/openxr"

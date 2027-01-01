@@ -226,31 +226,8 @@ RAD_LONG ProcessException(const char *emailaddr, const char *recipientname, _EXC
     CFixedStringT<512> templog;
     GetTempFilePath(templog, projectdir, stamp);
     WriteTempLog(templog, report);
-    if (kEnableBugSplat)
-    {
-        wchar_t appname[256];
-        CSysString::ToWideChar(appname, filename.Ascii(), 256);
-        CFixedStringT<256> version;
-        version.SPrintF("%d.%s", 298315, "localization_dev");
-        wchar_t wversion[256];
-        CSysString::ToWideChar(wversion, version.Ascii(), 256);
-        MiniDmpSender sender(L"RAD", appname, wversion, nullptr, 4);
-        wchar_t wlogpath[256];
-        CSysString::ToWideChar(wlogpath, logpath.Ascii(), 256);
-        sender.sendAdditionalFile(wlogpath);
-        const unsigned int showdialog = gBugSplatShowDialog == 1;
-        if (!showdialog)
-            sender.setFlags(sender.getFlags() | 1);
-        sender.setFlags(sender.getFlags() | 0x20);
-        sender.createReport(exception);
-    }
-    else
-    {
-        CFixedStringT<512> cmd;
-        cmd.SPrintF("%s\\scripts\\python\\cmdemail.py %s %s %s", projectdir.Ascii(), emailaddr, subject.Ascii(), templog.Ascii());
-        RAD_CHECK_NOBREAK(CSysOS::System(cmd.Ascii()));
-        printf("\nCrash Detected in %s!\n\nException Code: %s\n\nCallstack:\n%s\nDump File: %s\n\n", filename.Ascii(), code.Ascii(), callstack.Ascii(), dumppath.Ascii());
-    }
+    // The port sends nothing: the original uploads the dump and the log to the crash service of its developer here.
+    printf("\nCrash Detected in %s!\n\nException Code: %s\n\nCallstack:\n%s\nDump File: %s\n\n", filename.Ascii(), code.Ascii(), callstack.Ascii(), dumppath.Ascii());
     return 1;
 }
 }

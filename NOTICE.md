@@ -12,7 +12,7 @@ for study, preservation and interoperability, and nothing here allows you to dis
 
 Constants, strings and small tables in `src/` were read from the shipped program; see the notice of lone-echo-decomp.
 `config/game.json` holds SHA-256 values and the size of the game's files. No machine code of the game is in this repository,
-and no asset.
+and no asset. The screenshots in `docs/` show the game and belong to its owners; no licence is given for them.
 
 ## Ownership of the game
 

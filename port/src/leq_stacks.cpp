@@ -131,7 +131,7 @@ void *Watch(void *) {
     static SMute mute[512];
     int count = 0, round = 0, nmute = 0;
     uint64_t listed = 0;
-    dl_iterate_phdr([](dl_phdr_info *i, size_t, void *arg) -> int {  // stacks.py compares it with its library
+    dl_iterate_phdr([](dl_phdr_info *i, size_t, void *arg) -> int {
         void **a = (void **)arg;
         if ((void *)i->dlpi_addr != a[0])
             return 0;
@@ -204,7 +204,7 @@ void *Watch(void *) {
                     if (dladdr((void *)s.pc[i], &d) && d.dli_fbase && d.dli_fbase != own.dli_fbase) {
                         const char *name = d.dli_fname ? strrchr(d.dli_fname, '/') : nullptr;
                         if (name && strstr(name, "dxvk"))
-                            d.dli_sname = nullptr;  // stacks.py has its names
+                            d.dli_sname = nullptr;
                         written += fprintf(f, " %s:%s+%zx", name ? name + 1 : "?", d.dli_sname ? d.dli_sname : "", s.pc[i] - (uintptr_t)(d.dli_sname ? d.dli_saddr : d.dli_fbase));
                     } else
                         written += fprintf(f, d.dli_fbase ? " %zx" : " ?%zx", s.pc[i] - (d.dli_fbase ? (uintptr_t)own.dli_fbase : 0));

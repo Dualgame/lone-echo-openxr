@@ -1,4 +1,4 @@
-// See leq_x64.h. Instruction set: what the 561 scripts of LE PC 2536031109758600 use (83 mnemonics) and their close relatives.
+// See leq_x64.h. Instruction set: what the 561 scripts of the PC game use (83 mnemonics) and their close relatives.
 #include "leq_x64.h"
 #if defined(__ANDROID__) && !defined(LEQ_X64_TEST)
 #include "leq_prof.h"

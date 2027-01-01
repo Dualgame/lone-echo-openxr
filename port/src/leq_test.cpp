@@ -461,7 +461,7 @@ static uint32_t TexelSize(uint32_t f) {  // DXGI_FORMAT; 0: not dumped
 }
 
 #ifdef LEQ_HAS_VK
-static uint32_t DxgiFormat(VkFormat f) {  // of the targets, for rtview.py; 0: a block format, only counted
+static uint32_t DxgiFormat(VkFormat f) {  // of the targets; 0: a block format, only counted
     static const struct { VkFormat vk; uint32_t dx; } k[] = {
         {VK_FORMAT_R32G32B32A32_SFLOAT, 2}, {VK_FORMAT_R16G16B16A16_SFLOAT, 10}, {VK_FORMAT_R16G16B16A16_UNORM, 11}, {VK_FORMAT_R32G32_SFLOAT, 16}, {VK_FORMAT_A2B10G10R10_UNORM_PACK32, 24},
         {VK_FORMAT_B10G11R11_UFLOAT_PACK32, 26}, {VK_FORMAT_R8G8B8A8_UNORM, 28}, {VK_FORMAT_R8G8B8A8_SRGB, 29}, {VK_FORMAT_R16G16_SFLOAT, 34}, {VK_FORMAT_R16G16_UNORM, 35}, {VK_FORMAT_R16G16_SNORM, 37},

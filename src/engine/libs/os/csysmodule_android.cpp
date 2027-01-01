@@ -1,4 +1,7 @@
 // Android twin of csysmodule_win.cpp
+#ifndef __ANDROID__
+#error "only for the Quest: on PC pnsovr.dll checks whether the account owns the game"
+#endif
 #include "containers/cfixedstring.h"
 #include "error/errormacros.h"
 #include "io/cfilesp.h"

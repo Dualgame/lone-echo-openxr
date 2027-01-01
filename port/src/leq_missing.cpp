@@ -1,5 +1,5 @@
 // Functions the PC linker has and no source file defines: it folded each with an identical function of another class, or MSVC inlined them everywhere.
-// Bodies = code of LE PC 2536031109758600 at the address (from r14.pdb); without an address: [inferred] from the class.
+// Bodies = code of the PC game at the address; without an address: inferred from the class.
 #include "leq_port.h"
 #include <atomic>  // before the engine headers: one of them includes it inside a namespace
 #include <math.h>

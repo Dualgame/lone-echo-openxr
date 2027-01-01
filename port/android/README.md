@@ -29,9 +29,9 @@ On Linux or WSL:
 ```
 export ANDROID_NDK=... ANDROID_TOOLS=... ANDROID_JAR=...
 python3 tools/build.py fetch
-port/android/sdk.sh
-port/android/build.sh
-port/android/apk.sh
+bash port/android/sdk.sh
+bash port/android/build.sh
+bash port/android/apk.sh
 adb install -r build/quest/game/loneecho.apk
-port/android/push_data.sh build/data /path/to/ready-at-dawn-lone-echo
+bash port/android/push_data.sh build/data /path/to/ready-at-dawn-lone-echo
 ```

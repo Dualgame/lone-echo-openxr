@@ -1,7 +1,7 @@
 """Make the import library of a DLL from a list of names: no code, just what link.exe needs to refer to the DLL.
 
-config/link/implibs.json holds, for each library, the DLL, the stamp of the tool that made the original
-library (link.exe copies it into the exe) and the functions with their hints (place in the DLL's export table).
+config/link.json ("import_libraries") holds, for each library, the DLL and the functions with their hints (place in the
+export table of the DLL).
 """
 from __future__ import annotations
 

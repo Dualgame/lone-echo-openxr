@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that need no compiler: only text files in the repository, and a configuration that fits the sources."""
+"""Checks that need no compiler: only text files and the pictures of the README in the repository, and a configuration that fits the sources."""
 from __future__ import annotations
 
 import json
@@ -20,6 +20,10 @@ def problems() -> list[str]:
     files = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split('\0')[:-1]
     for name in files:
         data = (ROOT / name).read_bytes()
+        if re.fullmatch(r'docs/[\w-]+\.jpg', name):
+            if data[:3] != b'\xff\xd8\xff' or len(data) > 400_000 or re.search(rb'Exif\0|http://ns\.adobe|Photoshop', data):
+                out.append(f'{name}: not a small JPEG without metadata')
+            continue
         if Path(name).suffix not in TEXT and Path(name).name not in NAMES:
             out.append(f'{name}: this kind of file does not belong here')
         if b'\0' in data:

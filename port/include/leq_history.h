@@ -1,4 +1,4 @@
-// LE PC 2536031109758600 ships compiled shaders only. Specialize the two 1x temporal
+// The PC game ships compiled shaders only. Specialize the two 1x temporal
 // filters, low-resolution composite and Gaussian blur kernels. Indices are DWORDs.
 // The input and output IDs are DXBC checksums from dxbc_spv::dxbc::hashDxbcBinary.
 #pragma once

@@ -2,7 +2,7 @@
 //
 //   questpack <game dir> <output dir> [-j threads] [-list file]     game dir holds _data\ and bin\win7\oodle_11_win64.dll
 //
-// -list: a text file with paths relative to <game dir>, one per line (default: every file below _data\). Files that exist with the right size are kept.
+// -list: a text file with paths relative to <game dir>, one per line (default: every file below _data\). Files that exist are kept.
 // Format of the packed bytes: port/src/leq_oodle.cpp. A chunk that does not shrink is stored raw, with packed size = raw size.
 #include <windows.h>
 #include <atomic>
